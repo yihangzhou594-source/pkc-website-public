@@ -35,7 +35,7 @@ if(directory&&article&&index&&input&&results&&status){
  note.className='rules-reference-note status';
  note.hidden=true;note.lang='en';
  note.setAttribute('role','note');
- note.textContent='English reference translation only. The original Chinese rules and amendment notice remain authoritative. The Organising Committee has approved this Spring 2027 revision and the 30 December 2026 awards amendment. Its effective time is the time specified in the official notice. The PDF links open the original Chinese documents.';
+ note.textContent='English reference translation only. The original Chinese rules and amendment notice remain authoritative. The Organising Committee has approved this Spring 2027 revision and the 30 December 2026 awards and SaiBao rank amendment. Its effective time is the time specified in the official notice. The PDF links open the original Chinese documents.';
  article.parentElement.before(note);
  const tables=[];
  for(const item of article.children){
@@ -71,14 +71,15 @@ if(directory&&article&&index&&input&&results&&status){
  function translateChrome(){
   document.documentElement.lang=t('zh-HK','en');
   document.title=t(title,'Competition Rules | Pokfulam King’s Cup');
-  if(description)description.content=t(descZh,'Spring 2027 competition rules, amendment notice of 26 December 2026 and awards amendment of 30 December 2026 (English reference translation).');
+  if(description)description.content=t(descZh,'Spring 2027 competition rules, amendment notice of 26 December 2026 and awards and SaiBao rank amendment of 30 December 2026 (English reference translation).');
   text('.page-mast h1','赛事规程','Competition Rules');
-  text('.page-mast p:last-child','2027 春季赛修订版 · 2026 年 12 月 28 日 · 2026 年 12 月 30 日奖项修订','Spring 2027 revision · 28 December 2026 · Awards amendment 30 December 2026');
+  text('.page-mast p:last-child','2027 春季赛修订版 · 2026 年 12 月 28 日 · 2026 年 12 月 30 日奖项及赛宝段位修订','Spring 2027 revision · 28 December 2026 · Awards and SaiBao rank amendment 30 December 2026');
   const draft=document.querySelector('main > .status');
   if(draft){
    draft.querySelector('strong').textContent=t('组委会已审定 · 正式发布','Committee approved · Official publication');
    for(const child of draft.childNodes)if(child.nodeType===Node.TEXT_NODE&&child.textContent.trim())child.textContent=t(' 生效时点以官网及官方赛事群正式公告载明的时间为准。',' The effective time is as specified in the official notice on the website and tournament group.');
   }
+  text('#saibao-current-rank','本届王者赛宝报名提示：荣耀黄金V及以上即可报名，以赛宝当前设置及系统判定为准；官网报名不设段位门槛。第2.1.4条已同步修订。','Current SaiBao registration: Gold V or above, subject to the event settings and system verification. Website eligibility has no rank threshold. Clause 2.1.4 has been updated accordingly.');
   text('.rules-actions a[href$="competition-rules.pdf"]','规程 PDF','Rules PDF (Chinese original)');
   text('.rules-actions a[href$="rules-amendments.pdf"]','修正公告 PDF','Amendment PDF (Chinese original)');
   text('#rules-directory summary','规程目录','Contents');
