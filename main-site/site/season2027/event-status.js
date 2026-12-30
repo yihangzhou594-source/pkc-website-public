@@ -21,10 +21,10 @@ function renderFirstWeekNotice(state){
   if(!firstWeekOriginal.has(n))firstWeekOriginal.set(n,[n.dataset.zhOriginal||n.dataset.zh||n.textContent,n.dataset.en]);
   if(state?.archived===true){setText(n,'本届赛季已归档，请查阅往届赛况。','This season is archived. See Past Seasons for the record.');continue;}
   if(state?.schedule_public===true&&Array.isArray(state.matches)&&state.matches.some(m=>m&&Number.isFinite(Date.parse(m.scheduled_at))&&typeof m.code==='string'&&m.code)){
-   setText(n,'赛事已有正式公布场次，请查阅最新赛程与组委会公告。后续比赛的全队可赛时间须至少提前两周提交，偏好时段不保证。','Published matches are now available. Check the latest schedule and Committee announcements. Teams must submit shared availability for subsequent matches at least two weeks in advance; preferred times are not guaranteed.');continue;
+   setText(n,'赛事已有正式公布场次，请查阅最新赛程与组委会公告。各周的全队可赛时间原则上至少提前两周提交，首周及获确认的例外以各周实际截止为准，偏好时段不保证。','Published matches are now available. Check the latest schedule and Committee announcements. Teams generally submit shared availability at least two weeks in advance; week one and approved exceptions follow the displayed weekly deadlines; preferred times are not guaranteed.');continue;
   }
   if(state?.schedule_public===false||state?.schedule_public===true&&Array.isArray(state.matches)&&state.matches.length===0){setText(n,...firstWeekOriginal.get(n));continue;}
-  setText(n,'暂时无法核实首周时段公告，请稍后刷新并以组委会最新正式公告为准。后续比赛的全队可赛时间须至少提前两周提交。','The latest first-week announcement cannot currently be verified. Refresh later and follow the Committee’s official announcements. Teams must submit shared availability for subsequent matches at least two weeks in advance.');
+  setText(n,'暂时无法核实首周时段公告，请稍后刷新并以组委会最新正式公告为准。各周的全队可赛时间原则上至少提前两周提交，首周及获确认的例外以各周实际截止为准。','The latest first-week announcement cannot currently be verified. Refresh later and follow the Committee’s official announcements. Teams generally submit shared availability at least two weeks in advance; week one and approved exceptions follow the displayed weekly deadlines.');
  }
 }
 function setStatus(view,state,zh,enTitle,zhHint,enHint){

@@ -80,3 +80,17 @@ test('late captain read lost to a confirmed demotion even without an initial wee
  await ui.load('fixture',{notify:true});
  assert.equal(ui.snapshot(),null,'retry also enforces the verified role');
 });
+
+test('competition week label uses actual authorized days and explicitly identifies holiday gaps',async()=>{
+ const {weeklyDateSummary}=await import('../site/season2027/weekly-availability.js');
+ assert.deepEqual(weeklyDateSummary({week_start:'2027-02-01',available_days:['2027-02-01','2027-02-02','2027-02-03','2027-02-04','2027-02-05']}),{range:'2027-02-01 – 02-05',unavailable:['2027-02-06','2027-02-07']});
+ assert.deepEqual(weeklyDateSummary({week_start:'2027-04-05',available_days:['2027-04-05','2027-04-06','2027-04-07','2027-04-08','2027-04-09','2027-04-10']}),{range:'2027-04-05 – 04-10',unavailable:['2027-04-11']});
+ assert.deepEqual(weeklyDateSummary({week_start:'2027-01-25',available_days:['2027-01-25','2027-01-26','2027-01-27','2027-01-28','2027-01-29','2027-01-30','2027-01-31']}),{range:'2027-01-25 – 01-31',unavailable:[]});
+ assert.deepEqual(weeklyDateSummary({week_start:'2027-02-01',available_days:['2027-02-05','2027-02-02','2027-02-03','2027-02-08','invalid','2027-02-02']}),{range:'2027-02-02 – 02-05',unavailable:['2027-02-01','2027-02-04','2027-02-06','2027-02-07']});
+ assert.deepEqual(weeklyDateSummary({week_start:'2027-02-01',available_days:[]},'en'),{range:'2027-02-01 · No eligible match dates',unavailable:[]});
+ assert.deepEqual(weeklyDateSummary({week_start:'2027-02-01'}),{range:'2027-02-01 · 无可赛日期',unavailable:[]});
+ assert.deepEqual(weeklyDateSummary(null,'en'),{range:'No eligible match dates',unavailable:[]});
+ assert.deepEqual(weeklyDateSummary({week_start:'2026-12-28',available_days:['2026-12-31','2027-01-01']}),{range:'2026-12-31 – 2027-01-01',unavailable:['2026-12-28','2026-12-29','2026-12-30','2027-01-02','2027-01-03']});
+ // Label handling cannot fabricate a selectable holiday slot.
+ assert.throws(()=>votePayload(result,{...week,available_days:['2027-01-25']},{context_key:result.context_key,slots:['2027-01-26T18:00+08:00'],note:''}));
+});

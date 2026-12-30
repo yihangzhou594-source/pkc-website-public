@@ -47,7 +47,7 @@ try{
  assert.equal(await page.locator('header .language-switch').count(),1);
  assert.equal(await page.locator('main [data-language-toggle]').count(),0);
  const downloads=page.locator('a.doc-download');assert.equal(await downloads.count(),6);
- const file=page.waitForEvent('download');await downloads.first().getByRole('heading').click();
+ const file=page.waitForEvent('download');await downloads.first().click();
  const download=await file;assert.equal(download.suggestedFilename(),'registration-notice.pdf');await download.cancel();
  // Mobile header menu still works with the shared scripts.
  const menuButton=page.locator('.mobile-nav > button').first();await menuButton.click();

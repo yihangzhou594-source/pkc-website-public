@@ -44,7 +44,7 @@ try{
  const triggerRead=async kind=>{readMode=kind;const before=readCount;await page.evaluate(()=>{const realNow=Date.now;Date.now=()=>realNow()+6000;window.dispatchEvent(new Event('focus'));});for(let i=0;i<100&&readCount===before;i++)await new Promise(r=>setTimeout(r,30));assert(readCount>before);await page.waitForTimeout(120);};
  // Contact authorization is independent of weekly availability. A denial must
  // remove the contact projection, not suppress the authoritative weekly read.
- await page.locator('#team-contacts').getByText('Team contact fixture',{exact:true}).waitFor();
+ await page.locator('[data-registration-view="2"]').first().click();await page.locator('#team-contacts').getByText('Team contact fixture',{exact:true}).waitFor();await page.locator('[data-registration-view="3"]').first().click();
  contactMode='deny';await panel.locator('#weekly-team-note').fill('Weekly remains authorized');
  await triggerRead('normal');assert.equal(await page.locator('#team-contacts').count(),0);assert.equal(await panel.locator('#weekly-team-note').inputValue(),'Weekly remains authorized');assert.equal(await panel.getByText('After class',{exact:true}).count(),1);
  await triggerRead('deny');await panel.getByText('当前无此操作权限或已截止，请刷新核对。',{exact:true}).waitFor({timeout:3000});assert.equal(await panel.locator('#weekly-team-note').count(),0);assert.equal(await panel.getByText('After class',{exact:true}).count(),0);

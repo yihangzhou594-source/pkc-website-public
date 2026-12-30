@@ -143,3 +143,14 @@ body:has(> main.pkc-season) > footer.wrap > br{display:initial}
 [data-spring-matches] .schedule-match-time{display:block;font-variant-numeric:tabular-nums;color:#364c62;font-weight:650;margin-bottom:.35rem}
 [data-spring-matches] .doc p{margin:.35rem 0 0}
 [data-official-standings] [data-standings-refresh]{margin:.6rem 0 .9rem}
+
+/* Registration PDFs: one preview link for title/action and one sibling download. */
+.doc.doc-resource{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:center;padding-block:8px;border-top:1px solid var(--line)}
+.doc-resource .doc-preview{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-width:0;min-height:44px;padding:8px 6px;box-sizing:border-box;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.doc-resource .doc-preview h3{flex:1 1 100%;font-size:inherit}
+.doc-resource .doc-preview-action{font-size:.8125rem;font-weight:650;color:#a81931}
+.doc-resource .doc-download,.doc-resource .doc-resource-download{display:flex;align-items:center;justify-content:center;min-height:44px;min-block-size:44px;padding:8px 10px;border:1px solid var(--line);color:#a81931;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.doc-resource .doc-action{font-size:.8125rem;font-weight:650;color:#a81931}
+.doc-resource a:hover{background:#f6f8fb;text-decoration:underline}
+.doc-resource a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:24em){.doc.doc-resource{grid-template-columns:minmax(0,1fr)}.doc-resource .doc-download,.doc-resource .doc-resource-download{justify-self:start}}

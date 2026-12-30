@@ -7,7 +7,7 @@ import {SUPABASE_URL,SUPABASE_KEY} from './supabase-public.js';
 import {SESSION_KEY,sessionSnapshot,updateRegistrationChrome} from './main-session.js';
 import {createWeeklyAvailability,validateWeeklyResponse,weeklyPhone} from './weekly-availability.js';
 import {
- layoutRegistrationWizard,refreshRegistrationWizardProgress,refreshWeeklyLink,verifiedCaptainRoster,receiptTransition,
+ layoutRegistrationWizard,refreshRegistrationWizardProgress,refreshWeeklyLink,verifiedCaptainRoster,receiptTransition,resetRegistrationViews,
  validReceipt,registrationIntakeOpen,consentCurrent,canConfirmAttendance,focusRegistrationSection
 } from './registration-wizard.js';
 import {readRecruitmentProfile,recruitmentPayload,recruitmentReceipt,validRecruitmentRank,validRecruitmentHeroes} from './recruitment-profile.js';
@@ -319,6 +319,7 @@ const CARD_TEXT={
 
 let lang='zh',season=null,application=null,lobby=null,review=null,teamContacts=null,loading=true,expired=false,busy=false,seq=0;
 let recruitProfile=null,pendingRecruitDraft=null,recruitmentReadContract=null;
+let attendanceKnown=false,attendanceIssue=null,attendanceMutationGeneration=0;
 let joinFeedback=new Map(),joinDirectoryNotice=null;
 let cardPreview=null,cardPreviewEpoch=0,cardPreviewController=null,cardDraft=null;
 let silentBaseline=null,checkPending=false,lastCheck=0,updatePending=false,formDirty=false;
@@ -395,13 +396,13 @@ function focusOnArrival(target){
  });
 }
 function discardPrivateState({keepTerminal=false}={}){
- arrival?.abort();
+ arrival?.abort();resetRegistrationViews(root);
  // A temporary SDK failure clears credentials, drafts, requests and panels,
  // but is not evidence of a sign-out. Keep only the scoped revocation fence.
  if(keepTerminal&&closedReceipt)closedReceipt.context={id:closedReceipt.context.id,epoch:identityEpoch+1};
  else closedReceipt=null;
  clearCardPreview();cardDraft=null;silentBaseline=null;updatePending=false;formDirty=false;paintUpdateBanner();
- weeklyAvailability.reset();
+ weeklyAvailability.reset();attendanceKnown=false;attendanceIssue=null;
  identityEpoch++;activeSession=null;application=null;lobby=null;review=null;teamContacts=null;recruitProfile=null;pendingRecruitDraft=null;recruitmentReadContract=null;cardStatus=null;joinFeedback.clear();joinDirectoryNotice=null;
  retryUpload=null;cardNotice=null;cardBusy=false;cardEnabled=true;cardStatusError=false;cardStatusIssue=null;cardStatusChecking=false;forceReapply=false;busy=false;setNotice('');
  for(const dialog of document.querySelectorAll('dialog.rc-pics')){dialog.close();dialog.remove();}
@@ -487,7 +488,7 @@ async function load(options={}){
   const next=await rpc('pkc_spring_application_v2');
   if(epoch!==loadEpoch)return;
   if(!objectRecord(next)||!['not_started','returned','pending','approved'].includes(next.state)||!Number.isSafeInteger(next.version)||next.version<0)throw {code:'invalid_response'};
-  application=next;updateRegistrationChrome('authenticated');if(cardDraft&&(!isCurrentIdentity(cardDraft.context)||cardDraft.version!==next.version||next.state!=='pending'||next.cancelled===true))cardDraft=null;if(pendingRecruitDraft&&(!isCurrentIdentity(pendingRecruitDraft.context)||next.cancelled===true||pendingRecruitDraft.appVersion!==next.version))pendingRecruitDraft=null;
+  application=next;if(Object.hasOwn(next,'attendance'))attendanceKnown=true;if(attendanceIssue?.version!==next.version||attendanceIssue?.attendanceVersion!==next.attendance?.attendance_version)attendanceIssue=null;updateRegistrationChrome('authenticated');if(cardDraft&&(!isCurrentIdentity(cardDraft.context)||cardDraft.version!==next.version||next.state!=='pending'||next.cancelled===true))cardDraft=null;if(pendingRecruitDraft&&(!isCurrentIdentity(pendingRecruitDraft.context)||next.cancelled===true||pendingRecruitDraft.appVersion!==next.version))pendingRecruitDraft=null;
   if(!season.archived&&['pending','approved','returned'].includes(next.state)&&next.cancelled!==true&&(typeof next.can_cancel==='boolean'||next.recruitment_profile_enabled===true)){
    try{const profile=await readRecruitmentProfile(rpc,next.version,recruitmentReadContract==='v2'?'v2':null);if(epoch!==loadEpoch)return;recruitmentReadContract=profile.contract;if(profile.enabled){recruitProfile=profile;if(pendingRecruitDraft&&isCurrentIdentity(pendingRecruitDraft.context)&&pendingRecruitDraft.appVersion===next.version&&profile.peak_score===pendingRecruitDraft.peak&&profile.declaration===pendingRecruitDraft.text)pendingRecruitDraft=null;}}
    catch(error){if(epoch!==loadEpoch)return;if(error.code==='login_required')throw error;if(error.recruitmentContract==='v2')recruitmentReadContract='v2';recruitProfile=null;}
@@ -940,6 +941,49 @@ function signInCard(){
   h('div',{class:'rc-actions'},h('a',{class:'btn',href:'/login?return=%2Fseason2027%2Fmy-registration'},t('signInAction'))));
 }
 
+// Only an explicit typed current-application response enables the new consent path.
+// Older deployments omit the additive field. Once seen, a missing/malformed field
+// cannot silently fall back to the old write contract within this account session.
+function attendanceData(app=application){
+ const a=app?.attendance;if(!objectRecord(a)||a.application_version!==app.version||typeof a.attendance_version!=='string'||!a.attendance_version.trim()||typeof a.terms!=='string'||!a.terms.trim()||typeof a.can_apply!=='boolean'||typeof a.can_confirm!=='boolean'||!(a.confirmed_at===null||typeof a.confirmed_at==='string'&&Number.isFinite(Date.parse(a.confirmed_at))))return null;return a;
+}
+const attendanceText=()=>lang==='en'?{title:'Attendance commitment',check:'I have read and agree to the attendance arrangements above (version: {version}).',submit:'Confirm attendance',saved:'Attendance commitment confirmed.',unavailable:'The current attendance commitment could not be verified. Check the latest status before submitting.',unknown:'Confirmation was not verified. Check saved status before trying again.',checkStatus:'Check saved confirmation',jump:'Review my attendance commitment',done:'You have confirmed the current attendance commitment. No repeat confirmation is needed.',terms:'The binding text below is the current server version (Chinese prevails).',saving:'Confirming…'}:{title:'参赛时间承诺',check:'我已阅读并同意以上参赛时间安排（版本：{version}）。',submit:'确认参赛时间承诺',saved:'参赛时间承诺已确认。',unavailable:'暂时无法核实当前版本参赛时间承诺，请先查询最新状态，再提交。',unknown:'尚未核实确认结果，请先查询已保存状态，再决定是否重新提交。',checkStatus:'查询确认状态',jump:'查看／补确认参赛时间承诺',done:'你已确认当前版本参赛时间承诺，无需重复确认。',terms:'以下为服务端当前版本的正式承诺原文（以中文为准）。',saving:'正在确认…'};
+function attendanceTerms(a){return [h('p',{class:'muted'},attendanceText().terms),h('blockquote',{class:'rc-terms'},a.terms)];}
+function attendanceJump(){return h('a',{href:'#prereg-attendance',onclick:event=>{const target=document.getElementById('prereg-attendance');if(!target)return;event.preventDefault();focusRegistrationSection(target);}},attendanceText().jump);}
+function preregAttendancePanel(){
+ if(!attendanceKnown||!['pending','approved'].includes(application?.state)||application.cancelled||season?.archived||review?.state==='accepted')return null;
+ const a=attendanceData(),copy=attendanceText(),panel=h('section',{class:'card',id:'prereg-attendance',tabindex:'-1'},h('h3',{},copy.title));
+ if(!a){panel.append(h('p',{class:'rc-notice warn',role:'status'},copy.unavailable),h('button',{type:'button',class:'btn ghost',onclick:()=>void checkAttendanceStatus()},copy.checkStatus));return panel;}
+ if(a.confirmed_at){panel.append(h('p',{class:'rc-notice ok',role:'status'},copy.done),h('p',{class:'muted'},fmtDate(a.confirmed_at)),h('details',{},h('summary',{},(lang==='en'?'View commitment · ':'查看承诺原文 · ')+a.attendance_version),...attendanceTerms(a)));return panel;}
+ panel.append(...attendanceTerms(a));
+ if(attendanceIssue){panel.append(h('p',{class:'rc-notice warn',role:'status'},copy.unknown),h('button',{type:'button',class:'btn ghost',disabled:busy,onclick:()=>void checkAttendanceStatus()},copy.checkStatus));return panel;}
+ if(!a.can_confirm||!registrationOpen()){panel.append(h('p',{class:'muted'},t('confirmUnavailable')));return panel;}
+ const check=h('input',{id:'prereg-attendance-check',type:'checkbox',disabled:busy}),button=h('button',{id:'prereg-attendance-submit',type:'button',class:'btn',disabled:true},copy.submit);
+ check.addEventListener('change',()=>button.disabled=busy||!check.checked||!registrationOpen());
+ button.addEventListener('click',()=>{if(panel.isConnected&&check.checked&&!button.disabled&&attendanceData()===a)void checkAttendanceStatus(a);});
+ panel.append(h('div',{class:'rc-check'},check,h('label',{for:check.id},copy.check.replace('{version}',a.attendance_version))),h('div',{class:'rc-actions'},button));return panel;
+}
+function paintPreregAttendance(){const old=document.getElementById('prereg-attendance'),next=preregAttendancePanel();if(old&&next)old.replaceWith(next);else if(old)old.remove();else if(next)document.getElementById('registration-stage-1')?.append(next);}
+function refreshAttendanceTeam(previous,next){
+ if(!sameDraftTeam(previous,lobby?.own)||!sameDraftTeam(next,lobby?.own)||next.membership_id!==previous.membership_id||next.version!==previous.version||next.terms!==previous.terms)return false;
+ review=next;const blocks=ownTeamBlocks(lobby,next,registrationOpen());
+ for(const id of ['attendance-commitment','team-roster','registration-submit']){const old=document.getElementById(id),replacement=blocks.find(x=>x?.id===id);if(old&&replacement)old.replaceWith(replacement);else if(old&&!replacement)old.remove();else if(replacement)document.getElementById('registration-submit')?.before(replacement);if(id==='team-roster'&&replacement?.classList.contains('rc-final-roster'))document.getElementById('registration-submit')?.before(replacement);}
+ refreshRegistrationWizardProgress(root,{application,review,lobby,season,forceReapply,open:registrationOpen(),lang,cardStatus,cardStatusConfirmed:!!verifiedCardStatus()});return true;
+}
+async function checkAttendanceStatus(consent=null){
+ if(busy||!activeSession||!application||consent&&(!consent.can_confirm||!registrationOpen()||attendanceData()!==consent||attendanceIssue))return;
+ const ctx=identityContext(),epoch=loadEpoch,version=application.version,prior=review,copy=attendanceText(),panel=document.getElementById('prereg-attendance'),current=()=>isCurrentIdentity(ctx)&&epoch===loadEpoch&&application?.version===version;
+ ++attendanceMutationGeneration;busy=true;if(panel){for(const control of panel.querySelectorAll('input,button'))control.disabled=true;const btn=panel.querySelector('#prereg-attendance-submit');if(btn)btn.textContent=copy.saving;}
+ let nextReview=null;
+ try{
+  const value=await rpc('pkc_spring_prereg_attendance_v1',consent?{p_action:'confirm',p_application_version:version,p_attendance_version:consent.attendance_version,p_agree:true}:{p_action:'read',p_application_version:null,p_attendance_version:null,p_agree:false},{noCache:true});if(!current())return;
+  const view={...application,attendance:value},valid=attendanceData(view);if(!valid||consent&&(valid.attendance_version!==consent.attendance_version||valid.terms!==consent.terms||!valid.confirmed_at))throw {code:'invalid_response'};
+  application=view;attendanceIssue=null;
+  if(prior&&sameDraftTeam(prior,lobby?.own)){try{nextReview=await rpc('pkc_spring_review_v2',{}, {noCache:true});if(!current())return;}catch(error){if(error.code==='login_required')throw error;updatePending=true;paintUpdateBanner();}}
+ }catch(error){if(!current())return;if(error.code==='login_required'){await handleError(error);return;}attendanceIssue={version,attendanceVersion:attendanceData()?.attendance_version};}
+ finally{if(current()){busy=false;if(nextReview&&!refreshAttendanceTeam(prior,nextReview)){updatePending=true;paintUpdateBanner();}paintPreregAttendance();document.getElementById('prereg-attendance')?.focus({preventScroll:true});silentBaseline=currentRegistrationFingerprint();}}
+}
+
 function commitmentSummary(){
  return h('div',{class:'rc-notice participation-commitment'},
   h('h3',{},t('commitmentTitle')),
@@ -952,7 +996,7 @@ function applicationForm(){
  const card=h('section',{class:'card',id:'application-card'},h('h2',{},t('appTitle')));
  if(app.state==='returned')card.append(h('p',{class:'rc-notice warn'},t(app.cancelled===true?'cancelledNotice':'returnedNotice')));
  if(!open)card.append(h('p',{class:'rc-notice warn'},t('closedHint')));
- card.append(commitmentSummary());
+ if(!attendanceKnown)card.append(commitmentSummary());
  const form=h('form',{'aria-label':t('appTitle'),novalidate:true});
  const req=()=>h('span',{class:'req','aria-hidden':'true'},' *');
  form.append(h('p',{class:'muted'},t('requiredNote')),h('p',{class:'rc-notice'},t('rankNoGate')));
@@ -994,24 +1038,26 @@ function applicationForm(){
  const peakScore=h('input',{type:'number',min:0,max:9999,step:1,inputmode:'numeric'}),declaration=h('textarea',{rows:3,maxlength:200});
  if(optionalRecruit)details.append(h('div',{class:'rc-sub'},h('p',{class:'muted'},t('recruitProfileHelp')),fieldWrap(t('peakScore'),peakScore),fieldWrap(t('declaration'),declaration,t('declarationHelp'))));
  const pics=h('input',{type:'checkbox',required:true});
- const current=consentCurrent(app);
+ const att=attendanceData(app),attendanceCheck=att?h('input',{id:'prereg-attendance-check',type:'checkbox',required:true,disabled:!open||!att.can_apply}):null;
+ const current=consentCurrent(app)&&(!attendanceKnown||!!att?.can_apply);
  const context=identityContext();
  const consentRow=checkRow(pics,en?'I agree to the combined privacy notice and student card use for manual verification (29 December 2026).':'我已阅读并同意合并个人资料收集声明及学生证人工核验用途（2026年12月29日版）。');
  const confirmNotice=()=>openPicsDialog(()=>{if(isCurrentIdentity(context)&&form.isConnected&&application?.version===app.version&&application?.pics_version===app.pics_version&&application?.card_version===app.card_version&&current)pics.checked=true;});
  pics.addEventListener('change',()=>{if(pics.checked){pics.checked=false;confirmNotice();}});
  consentRow.append(h('button',{type:'button',class:'btn ghost rc-pics-open',onclick:()=>current&&open&&!pics.checked?confirmNotice():openPicsDialog()},ct('cardPicsOpen')));
  form.append(consentRow);
+ if(attendanceKnown){const box=h('section',{id:'prereg-attendance',class:'rc-sub'},h('h3',{},attendanceText().title));if(att&&attendanceCheck)box.append(...attendanceTerms(att),h('div',{class:'rc-check'},attendanceCheck,h('label',{for:attendanceCheck.id},attendanceText().check.replace('{version}',att.attendance_version))));else box.append(h('p',{class:'rc-notice warn',role:'status'},attendanceText().unavailable));form.append(box);}
  if(!current)form.append(h('p',{class:'rc-notice warn',role:'alert'},en?'Notice version unavailable. Submission is paused.':'声明版本不匹配，暂不能提交。'));
  form.append(h('div',{class:'rc-actions'},h('button',{type:'submit',class:'btn',disabled:!open||busy||!current},t('submitApplication'))));
  // A language toggle is a synchronous same-account view change; preserve
  // editable text only in memory, and never copy the selected student card file.
  const draftControls=[name,uid,from,to,alias,english,wechat,rank,primary,secondary,...heroes.flatMap(hero=>[hero.name,hero.power]),...(optionalRecruit?[peakScore,declaration]:[])];
  form.captureLanguageDraft=()=>({context:identityContext(),version:app.version,picsVersion:app.pics_version,cardVersion:app.card_version,values:draftControls.map(el=>el.value),heroesOpen:details.open,
-  pics:pics.checked});
+  pics:pics.checked,attendance:attendanceCheck?.checked,attendanceVersion:att?.attendance_version,attendanceTerms:att?.terms});
  form.restoreLanguageDraft=draft=>{
   if(!isCurrentIdentity(draft.context)||draft.version!==app.version||draft.picsVersion!==app.pics_version||draft.cardVersion!==app.card_version)return;
   draftControls.forEach((el,i)=>{el.value=draft.values[i];});
-  details.open=draft.heroesOpen;pics.checked=draft.pics;
+  details.open=draft.heroesOpen;pics.checked=draft.pics;if(attendanceCheck&&draft.attendanceVersion===att.attendance_version&&draft.attendanceTerms===att.terms)attendanceCheck.checked=!!draft.attendance;
   update();
  };
  const custom=[name,uid,alias,wechat,rank,from,to,...heroes.flatMap(hero=>[hero.name,hero.power]),...(optionalRecruit?[peakScore,declaration]:[])];
@@ -1046,10 +1092,10 @@ function applicationForm(){
   first=form.querySelector('input:invalid,select:invalid,textarea:invalid')||first;
   for(const el of custom)el.setAttribute('aria-invalid',el.validationMessage?'true':'false');
   if(first){first.focus();form.reportValidity();return;}
-  if(!form.reportValidity()||!current||!pics.checked||!registrationOpen()||!form.isConnected||!isCurrentIdentity(context)||application?.version!==app.version)return;
+  if(!form.reportValidity()||!current||!pics.checked||attendanceKnown&&(!attendanceCheck?.checked||attendanceData()?.can_apply!==true||attendanceData()?.attendance_version!==att?.attendance_version||attendanceData()?.terms!==att?.terms)||!registrationOpen()||!form.isConnected||!isCurrentIdentity(context)||application?.version!==app.version)return;
   const data={name:name.value.trim(),uid:uid.value,from:from.value,to:to.value,alias:alias.value.trim(),wechat:wechat.value,rank:rankValue,primary:primary.value,secondary:secondary.value,heroes:heroList};
   if(english.value.trim())data.english_alias=english.value.trim();
-  perform(async()=>{const result=await rpc('pkc_spring_apply_v2',{p_version:app.version,p_data:data,p_pics:app.pics_version,p_card:app.card_version,p_agree_pics:true,p_agree_card:true});forceReapply=false;cardStatus=null;cardNotice=null;retryUpload=null;
+  perform(async()=>{const result=await rpc(att?'pkc_spring_apply_v3':'pkc_spring_apply_v2',{p_version:app.version,p_data:data,p_pics:app.pics_version,p_card:app.card_version,p_agree_pics:true,p_agree_card:true,...(att?{p_attendance_version:att.attendance_version,p_agree_attendance:true}:{})});if(att&&(!attendanceData(result)?.confirmed_at||result.attendance.attendance_version!==att.attendance_version))throw {code:'invalid_response'};forceReapply=false;cardStatus=null;cardNotice=null;retryUpload=null;
    if(!optionalRecruit||peak===null&&!text)return {recruit:'empty'};
    if(!objectRecord(result)||result.state!=='pending'||!Number.isSafeInteger(result.version)||result.version!==app.version+1)throw {code:'invalid_response'};
    const draft={context,appVersion:result.version,peak,text};pendingRecruitDraft=draft;
@@ -1198,12 +1244,6 @@ function pendingCard(){
  return h('section',{class:'card rc-review-progress'+(returned?' is-returned':''),id:'pending-card','aria-labelledby':'pending-progress-title'},
   h('h2',{id:'pending-progress-title'},t(title)),h('p',{},t(body)),underReview||cardApproved?h('p',{class:'muted'},t('pendingNext')):null,
   cardApproved?h('div',{class:'rc-actions'},h('button',{class:'btn ghost',type:'button',disabled:loading||busy||cardBusy||cardStatusChecking,onclick:()=>explicitRefresh()},t('pendingQualificationRefresh'))):null);
-}
-function nextStepsCard(){
- return h('section',{class:'card',id:'next-steps-card'},
-  h('h2',{},t('nextTitle')),
-  h('ul',{class:'list'},
-   h('li',{},h('a',{href:'https://oa.pkc.example.invalid/',target:'_blank',rel:'noopener noreferrer'},t('nextOA')),' — '+t('nextOAHint'))));
 }
 
 function teamContactsPanel(){
@@ -1356,7 +1396,8 @@ function ownTeamBlocks(lobbyData,reviewData,open){
   const attendance=h('div',{id:'attendance-commitment',class:'rc-sub participation-commitment'},h('h3',{},t('confirmTitle')));
   const hasTerms=typeof reviewData.terms==='string'&&reviewData.terms.trim().length>0;
   const terms=hasTerms?[h('p',{class:'muted'},t('termsBinding')),h('blockquote',{class:'rc-terms'},reviewData.terms)]:[];
-  if(reviewData.confirmed_at){
+  if(attendanceKnown){attendance.append(reviewData.confirmed_at?h('p',{class:'rc-notice ok'},attendanceText().done):h('p',{class:'muted'},attendanceJump()));if(!reviewData.confirmed_at)attendance.append(h('p',{class:'muted'},lang==='en'?'You may continue team formation. Complete your personal confirmation before final registration.':'可以继续组队；正式报名前补确认自己的参赛时间即可。'));}
+  else if(reviewData.confirmed_at){
    attendance.append(h('p',{},h('span',{class:'rc-badge ok'},t('confirmedAt'))),h('p',{class:'muted'},fmtDate(reviewData.confirmed_at)));
    if(hasTerms)attendance.append(h('details',{class:'rc-confirmed-terms'},
     h('summary',{},(lang==='en'?'View commitment · ':'查看承诺原文 · ')+reviewData.version),...terms));
@@ -1634,9 +1675,10 @@ function render(){
  const reapply=state==='pending'&&forceReapply;
  const uploadPanel=cardUploadPanel();
  if(state==='not_started'||state==='returned'||reapply){if(uploadPanel)root.append(uploadPanel);root.append(applicationForm());}
- else if(state==='pending'){root.append(pendingCard());if(uploadPanel)root.append(uploadPanel);root.append(nextStepsCard());}
- else if(state==='approved'){if(uploadPanel)root.append(uploadPanel);root.append(teamView());const weeklyPanel=!teamServicesAllowed()?null:weeklyAvailability.panel(lang,{showDisabled:location.hash==='#weekly-availability'});if(weeklyPanel)root.append(weeklyPanel);root.append(nextStepsCard());}
+ else if(state==='pending'){root.append(pendingCard());if(uploadPanel)root.append(uploadPanel);}
+ else if(state==='approved'){if(uploadPanel)root.append(uploadPanel);root.append(teamView());const weeklyPanel=!teamServicesAllowed()||season?.archived||review?.state==='accepted'&&!validReceipt(review)?null:weeklyAvailability.panel(lang,{showDisabled:true});if(weeklyPanel)root.append(weeklyPanel);}
  else root.append(h('section',{class:'card'},h('h2',{},t('errGeneric'))));
+ const personalAttendance=!(state==='not_started'||state==='returned'||reapply)?preregAttendancePanel():null;if(personalAttendance)root.append(personalAttendance);
  const profile=recruitProfilePanel(),cancel=cancellationPanel();if(profile)root.append(profile);if(cancel)root.append(cancel);
  const target=layoutRegistrationWizard(root,{application,review,lobby,season,forceReapply,open:registrationOpen(),lang,cardStatus,cardStatusConfirmed:!!verifiedCardStatus()});if(previewEligible())paintCardPreview();paintUpdateBanner();
  focusOnArrival(arrivalHash==='#weekly-availability'?root.querySelector('#weekly-availability'):target);
@@ -1681,7 +1723,7 @@ window.matchMedia(weeklyPhone).addEventListener('change',()=>{
 });
 function renderWeeklyOnly(){
  const old=document.getElementById('weekly-availability');
- const next=!teamServicesAllowed()||season?.archived?null:weeklyAvailability.panel(lang,{showDisabled:location.hash==='#weekly-availability'});
+ const next=!teamServicesAllowed()||season?.archived||review?.state==='accepted'&&!validReceipt(review)?null:weeklyAvailability.panel(lang,{showDisabled:true});
  if(old&&next)old.replaceWith(next);
  else if(old)old.remove();
  else if(next&&application?.state==='approved'){
@@ -1730,12 +1772,12 @@ function replaceRecruitmentProjection(next){
 function replaceContactProjection(next){
  const fresh=next?.members?.length?next:null;if(fingerprint([teamContacts])===fingerprint([fresh]))return;
  teamContacts=fresh;const old=document.getElementById('team-contacts'),panel=teamContactsPanel();
- if(old){if(panel)old.replaceWith(panel);else old.remove();}else if(panel){const heading=document.querySelector('#registration-stage-2 #team-roster')||document.querySelector('#team-card .rc-team-head');if(heading)heading.after(panel);else document.querySelector('#accepted-card')?.append(panel);}
+ if(old){if(panel)old.replaceWith(panel);else{const fold=old.closest('.rc-accepted-contacts');if(fold)fold.remove();else old.remove();}}else if(panel){const heading=document.querySelector('#registration-stage-2 #team-roster')||document.querySelector('#team-card .rc-team-head');if(heading)heading.after(panel);else{const extras=document.querySelector('.rc-accepted-extras');if(extras){const details=h('details',{class:'rc-accepted-contacts'},h('summary',{},lang==='en'?'Team contacts':'队内联络资料'),panel);extras.prepend(details);}}}
 }
 function suspendRecruitmentEditor(remove=false){
  if(recruitmentReadContract!=='v2')return;
  const editor=document.getElementById('recruitment-profile');
- if(remove){recruitProfile=null;editor?.remove();return;}
+ if(remove){recruitProfile=null;const fold=editor?.closest('.rc-recruitment-fold');if(fold)fold.remove();else editor?.remove();return;}
  if(!recruitProfile?.can_edit)return;
  recruitProfile={...recruitProfile,can_edit:false};
  if(editor){for(const control of editor.querySelectorAll('input,textarea,button,select'))control.disabled=true;editor.prepend(h('p',{class:'rc-notice warn',role:'status'},t('recruitProfileReadOnly')));}
@@ -1761,19 +1803,28 @@ function suppressClosedRecruitment(nextSeason){
 function suppressRevokedProjection(nextApp,nextReview,nextLobby,nextCard){
  if(nextApp.version!==application.version||nextApp.state!=='pending'||nextCard?.version!==application.version||nextCard?.case?.state!=='ready'||nextCard.case.decision||nextCard.case.preview_available!==true)clearCardPreview();
  const revokeOwn=nextApp.cancelled===true||nextApp.version!==application.version;const revokeTeam=application.state==='approved'&&(nextApp.state!=='approved'||nextReview?.role!==review?.role||nextReview?.team_id!==review?.team_id||nextReview?.membership_id!==review?.membership_id||nextReview?.slot!==review?.slot||nextReview?.accepted_at!==review?.accepted_at||nextReview?.team_status!==review?.team_status||nextReview?.team_status_revision!==review?.team_status_revision||nextLobby?.own?.team!==lobby?.own?.team||nextLobby?.own?.captain!==lobby?.own?.captain);if(revokeOwn||revokeTeam){
-  root.querySelector('.rc-registration-progress')?.remove();
+  root.querySelector('.rc-registration-progress')?.remove();root.querySelector('.rc-accepted-view')?.remove();for(const nav of root.querySelectorAll('.rc-stage-navigation'))nav.remove();
   document.getElementById('accepted-card')?.remove();
-  for(const id of ['team-card','team-contacts','recruitment-directory','join-team-directory','weekly-availability','withdraw-preregistration'])document.getElementById(id)?.remove();teamContacts=null;lobby=null;review=null;joinFeedback.clear();joinDirectoryNotice=null;weeklyAvailability.reset();}if(revokeOwn){document.getElementById('recruitment-profile')?.remove();recruitProfile=null;}
+  for(const id of ['team-card','team-contacts','recruitment-directory','join-team-directory','weekly-availability','withdraw-preregistration'])document.getElementById(id)?.remove();teamContacts=null;lobby=null;review=null;joinFeedback.clear();joinDirectoryNotice=null;weeklyAvailability.reset();}if(revokeOwn){const editor=document.getElementById('recruitment-profile');if(editor?.closest('.rc-recruitment-fold'))editor.closest('.rc-recruitment-fold').remove();else editor?.remove();document.getElementById('prereg-attendance')?.remove();recruitProfile=null;attendanceIssue=null;}
 }
 async function silentCheck({force=false}={}){
  if(checkPending||loading||busy||cardBusy||cardStatusChecking||document.hidden||!application||!season||!activeSession||!silentBaseline||!force&&Date.now()-lastCheck<5000)return;
- const context=identityContext(),epoch=loadEpoch;checkPending=true;lastCheck=Date.now();const current=()=>epoch===loadEpoch&&isCurrentIdentity(context)&&!loading&&!busy&&!cardBusy&&!cardStatusChecking;
+ const context=identityContext(),epoch=loadEpoch,attendanceGeneration=attendanceMutationGeneration;checkPending=true;lastCheck=Date.now();const current=()=>epoch===loadEpoch&&attendanceGeneration===attendanceMutationGeneration&&isCurrentIdentity(context)&&!loading&&!busy&&!cardBusy&&!cardStatusChecking;
  try{
   const [nextSeason,nextApp]=await Promise.all([rpc('pkc_event_public_v1',{}, {anon:true,noCache:true}),rpc('pkc_spring_application_v2',{}, {noCache:true})]);
   if(!current())return;if(!matchesSeasonScope(nextSeason,LEGACY_SCOPE)||!objectRecord(nextApp)||!['not_started','returned','pending','approved'].includes(nextApp.state)||!Number.isSafeInteger(nextApp.version))return;
   suppressClosedRecruitment(nextSeason);
+  if(Object.hasOwn(nextApp,'attendance'))attendanceKnown=true;
+  if(attendanceKnown&&fingerprint([nextApp.attendance])!==fingerprint([application.attendance])){
+   const old=attendanceData(),fresh=attendanceData(nextApp);
+   if(nextApp.version===application.version&&nextApp.state===application.state){
+    application={...application,attendance:nextApp.attendance};attendanceIssue=null;
+    const draft=document.getElementById('application-card');if(draft){if(!old||!fresh||old.attendance_version!==fresh.attendance_version||old.terms!==fresh.terms||!fresh.can_apply){const control=draft.querySelector('#prereg-attendance-check');if(control){control.checked=false;control.disabled=true;}const submit=draft.querySelector('button[type=submit]');if(submit)submit.disabled=true;updatePending=true;paintUpdateBanner();}}
+    else paintPreregAttendance();
+   }
+  }
   // An explicitly changed application boundary is sufficient to notify and to revoke stale private projections.
-  if(nextApp.version!==application.version||nextApp.state!==application.state||nextApp.cancelled!==application.cancelled||nextSeason.archived!==season.archived){suspendRecruitmentEditor(nextApp.version!==application.version||nextApp.cancelled===true||nextSeason.archived===true);suppressRevokedProjection(nextApp,null,null,null);if(!updatePending){updatePending=true;paintUpdateBanner();}return;}
+  if(nextApp.version!==application.version||nextApp.state!==application.state||nextApp.cancelled!==application.cancelled||nextSeason.archived!==season.archived){document.getElementById('prereg-attendance')?.remove();attendanceIssue=null;suspendRecruitmentEditor(nextApp.version!==application.version||nextApp.cancelled===true||nextSeason.archived===true);suppressRevokedProjection(nextApp,null,null,null);if(!updatePending){updatePending=true;paintUpdateBanner();}return;}
   let nextCard=null,nextLobby=null,nextReview=null,nextContacts=null,nextRecruit=null,nextWeekly=null;
   if(nextApp.state==='pending'){
    try{
@@ -1807,7 +1858,7 @@ async function silentCheck({force=false}={}){
     updatePending=true;paintUpdateBanner();return;
    }
    if(beforeScope!==null&&afterScope!==null&&!sameScope){suppressRevokedProjection(nextApp,nextReview,nextLobby,nextCard);if(!updatePending){updatePending=true;paintUpdateBanner();}return;}
-   if(sameScope&&nextLobby)replaceRecruitmentProjection(nextLobby);
+   if(sameScope&&nextLobby){replaceRecruitmentProjection(nextLobby);if(attendanceKnown&&attendanceData()?.confirmed_at&&nextReview.confirmed_at&&review?.confirmed_at!==nextReview.confirmed_at)refreshAttendanceTeam(review,nextReview);}
    if(!nextSeason.archived&&(nextReview.state==='accepted'||nextLobby?.own)){
     // A contacts outage or denial must never skip the separate weekly authority check.
     let roleConflict=false,contactRole=null,contactFailed=false;
@@ -1880,7 +1931,7 @@ async function silentCheck({force=false}={}){
   if(!current())return;
   const fresh=fingerprint([nextSeason,nextApp,nextCard,nextLobby,nextReview,nextContacts,nextRecruit,nextWeekly]);
   if(fresh!==silentBaseline){suppressRevokedProjection(nextApp,nextReview,nextLobby,nextCard);if(!updatePending){updatePending=true;paintUpdateBanner();}}
- }catch(error){if(current()&&error?.code==='login_required')await handleError(error);else if(current()&&error?.status===403){clearCardPreview();root.querySelector('.rc-registration-progress')?.remove();for(const id of ['team-card','accepted-card','team-contacts','recruitment-directory','join-team-directory','join-requests','weekly-availability','recruitment-profile','withdraw-preregistration'])document.getElementById(id)?.remove();teamContacts=null;recruitProfile=null;lobby=null;review=null;joinFeedback.clear();joinDirectoryNotice=null;weeklyAvailability.reset();if(!updatePending){updatePending=true;paintUpdateBanner();}}}
+ }catch(error){if(current()&&error?.code==='login_required')await handleError(error);else if(current()&&error?.status===403){clearCardPreview();root.querySelector('.rc-registration-progress')?.remove();root.querySelector('.rc-accepted-view')?.remove();for(const nav of root.querySelectorAll('.rc-stage-navigation'))nav.remove();for(const id of ['team-card','accepted-card','team-contacts','recruitment-directory','join-team-directory','join-requests','weekly-availability','recruitment-profile','withdraw-preregistration','prereg-attendance'])document.getElementById(id)?.remove();teamContacts=null;recruitProfile=null;lobby=null;review=null;joinFeedback.clear();joinDirectoryNotice=null;weeklyAvailability.reset();if(!updatePending){updatePending=true;paintUpdateBanner();}}}
  finally{checkPending=false;}
 }
 

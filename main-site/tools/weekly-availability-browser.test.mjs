@@ -9,7 +9,7 @@ const demoDays=Array.from({length:7},(_,i)=>'2027-01-'+String(25+i));
 const demoSlots=demoDays.flatMap((d,i)=>Array.from({length:i<5?3:8},(_,j)=>{const hour=(i<5?18:8)+j*2,start=d+'T'+String(hour).padStart(2,'0')+':00+08:00',end=hour===22?new Date(Date.parse(d+'T00:00Z')+86400000).toISOString().slice(0,10)+'T00:00+08:00':d+'T'+String(hour+2).padStart(2,'0')+':00+08:00';return {start,end,available_count:(i+j+2)%3};}));
 const createWeek=(start,days,first=true)=>({week_start:start,first,deadline:'2027-01-24T04:00:00Z',can_submit:first,revision:0,mode:null,intervals:[],submitted_at:null,status:first?'missing':'closed_missing',available_days:days,slots:first?demoSlots.slice().reverse():[],member_count:5,responded_count:2,my_selection:[],my_revision:0,my_needs_review:false,can_vote:first,my_note:'',team_notes:[{alias:'Other player',note:'After class'}],note:''});
 let receiptRevision=0,weeklyReads=0,failRecovery=false;
-let weeks=[createWeek(day,demoDays),createWeek('2027-02-01',['2027-02-01'],false)],mode='captain',failSave=true,denyVote=false,holdVote=false,releaseHeld=null,heldStarted=false,contextKey='a'.repeat(64),saves=[],votes=[],consented=new Set();
+let weeks=[createWeek(day,demoDays),createWeek('2027-02-01',['2027-02-01','2027-02-02','2027-02-03','2027-02-04','2027-02-05'],false)],mode='captain',failSave=true,denyVote=false,holdVote=false,releaseHeld=null,heldStarted=false,contextKey='a'.repeat(64),saves=[],votes=[],consented=new Set();
 const response=()=>{const who=mode==='member'?2:1,consent=!consented.has(who);return {enabled:true,context_key:mode==='member'?'d'.repeat(64):contextKey,consent_required:consent,consent_version:'weekly-rally-20261229-v1',team_name:'Synthetic Team',is_captain:!['member','demoted'].includes(mode),accepted:mode==='accepted'||mode==='member',policy_revision:3,weeks:weeks.map(w=>consent?{...w,mode:null,intervals:[],note:'',member_count:null,responded_count:null,my_selection:[],my_revision:0,my_note:'',team_notes:[],slots:w.slots.map(s=>({...s,available_count:null})),can_vote:false,can_submit:false}:{...w,can_submit:!['member','demoted'].includes(mode)&&w.can_submit,my_note:mode==='member'?'':w.my_note,my_selection:mode==='member'?[]:w.my_selection})};};
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
 const browser=await chromium.launch({channel:'msedge',headless:true});
@@ -71,6 +71,8 @@ try{
  assert.equal(await views.nth(0).evaluate(el=>document.activeElement===el),true);
  await panel.locator('#weekly-week').selectOption('2027-02-01');
  assert.equal(await page.evaluate(()=>document.activeElement.id),'weekly-week');
+ assert.equal(await panel.locator('#weekly-week option:checked').textContent(),'2027-02-01 – 02-05');
+ assert.match(await panel.locator('#weekly-meta').innerText(),/本周不可赛日期：2027-02-06、2027-02-07/);
  assert.equal(await panel.locator('[data-slot]').count(),0);
  await panel.locator('#weekly-week').selectOption(day);
  const order=await panel.locator('[data-slot]').evaluateAll(nodes=>nodes.map(n=>n.dataset.slot));
@@ -79,7 +81,7 @@ try{
  await cell.press('Space');await panel.locator('[data-slot="'+s2+'"]').click();await panel.locator('#weekly-team-note').fill('After lab');
  assert.equal(await panel.locator('.weekly-selection').textContent(),'已选 2 个时段');
  await panel.locator('.weekly-explainer summary').click();
- assert.equal(await panel.getByText(/第一周在报名截止前提交/).isVisible(),true);
+ assert.equal(await panel.getByText(/首周在报名截止前提交/).isVisible(),true);
  await panel.locator('.weekly-explainer summary').click();
  assert.equal(await panel.locator('#weekly-team-note').inputValue(),'After lab');
  const readsBeforeResize=weeklyReads;
@@ -104,7 +106,9 @@ try{
  await panel.getByRole('button',{name:'Team availability'}).click();assert.equal(await panel.locator('[data-slot][aria-pressed=true]').count(),0,'captain does not inherit personal selections automatically');await panel.locator('[data-slot="'+s1+'"]').click();await panel.locator('[data-slot="'+s2+'"]').click();await panel.locator('#weekly-official-note').fill('Organizer only');
  if(screenshotDir){await page.locator('#lang-toggle').click();const captureStyle=await page.addStyleTag({content:'.site-header{opacity:0!important}'});await page.setViewportSize({width:1280,height:900});await panel.screenshot({path:path.join(screenshotDir,'weekly-rally-captain-desktop.png')});await page.setViewportSize({width:390,height:844});await panel.locator('.weekly-days').waitFor();await panel.screenshot({path:path.join(screenshotDir,'weekly-rally-captain-mobile.png')});await captureStyle.evaluate(e=>e.remove());await page.locator('#lang-toggle').click();}await panel.getByRole('button',{name:'Submit to organizers',exact:true}).click();await panel.getByText('Saved.',{exact:true}).waitFor();assert.deepEqual(saves.at(-1).intervals,[{start:s1,end:s2},{start:s2,end:s3}]);assert.equal(saves.at(-1).note,'Organizer only');
  mode='accepted';season.registration_open=false;await page.reload();
- await page.locator('.rc-weekly-jump').press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.id),'weekly-availability');
+ await panel.getByRole('heading',{name:'Weekly availability'}).waitFor();assert.equal(await panel.isVisible(),true);
+ assert.equal(await page.locator('.rc-registration-progress,.rc-weekly-jump').count(),0,'accepted view now opens weekly directly, without the obsolete progress CTA');
+ await page.waitForFunction(()=>location.hash==='#weekly-availability'&&document.activeElement.id==='weekly-availability');
  await panel.getByRole('heading',{name:'Weekly availability'}).waitFor();await panel.getByRole('button',{name:'Team availability'}).click();await panel.getByRole('radio',{name:'Available for all open slots'}).check();await panel.getByRole('button',{name:'Update official submission',exact:true}).click();await panel.getByText('Saved.',{exact:true}).waitFor();assert.equal(saves.at(-1).revision,1);assert.deepEqual(saves.at(-1).intervals,[]);
  await panel.locator('#weekly-week').selectOption('2027-02-01');await panel.getByText('Official preferences are closed or cannot be edited.',{exact:true}).waitFor();assert.equal(await panel.getByRole('button',{name:/submit to organizers|update official submission/i}).count(),0);
  // Same account, same displayed team, same numeric revisions after a leave/rejoin: new opaque key must discard all local drafts.

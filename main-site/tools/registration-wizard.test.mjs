@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {registrationProgress,registrationStepStatus,verifiedCaptainRoster,receiptTransition} from '../site/season2027/registration-wizard.js';
+import {registrationProgress,registrationStepStatus,registrationViewAccess,verifiedCaptainRoster,receiptTransition} from '../site/season2027/registration-wizard.js';
 const base={season:{archived:false},open:true,application:{state:'not_started'},review:null,lobby:null};
 const progress=patch=>registrationProgress({...base,...patch});
 test('three-stage guidance follows verified state, not synthetic eligibility gates',()=>{
@@ -47,4 +47,16 @@ test('receipt updates require the same verified season, slot, time and a newer e
  assert.equal(receiptTransition(a,b,null,null),null);
  assert.equal(receiptTransition(a,b,'season','other'),null);
  for(const patch of [{slot:5},{accepted_at:null},{state:'pending'},{team_status:'other'},{team_status_revision:null},{team_status_revision:1},{team_status_revision:0}])assert.equal(receiptTransition(b,{...c,...patch},'season','season'),null);
+});
+
+
+test('addressable registration views never offer future steps without the exact current team role',()=>{
+ const first=progress({});assert.deepEqual(registrationViewAccess(first,{}),{mode:'wizard',allowed:[1],recommended:1});
+ const state={application:{state:'approved'},review:{state:'no_team'},lobby:{own:null,teams:[]}};
+ assert.deepEqual(registrationViewAccess(progress(state),state),{mode:'wizard',allowed:[1,2],recommended:2});
+ const team={...state,review:{state:'incomplete',role:'member',team_id:'fixture',confirmed_at:'fixture'},lobby:{own:{team:'fixture',captain:false}}};
+ assert.deepEqual(registrationViewAccess(progress(team),team),{mode:'wizard',allowed:[1,2,3],recommended:3});
+ const malformed={...team,review:{...team.review,team_id:undefined},lobby:{own:{captain:false}}};assert.deepEqual(registrationViewAccess(progress(malformed),malformed),{mode:'wizard',allowed:[1,2],recommended:2});
+ const wrong={...team,lobby:{own:{team:'different',captain:false}}};assert.deepEqual(registrationViewAccess(progress(wrong),wrong),{mode:'wizard',allowed:[1,2],recommended:2});
+ const accepted={...state,review:{state:'accepted'}};assert.deepEqual(registrationViewAccess(progress(accepted),accepted),{mode:'receipt',allowed:[3],recommended:3});
 });
