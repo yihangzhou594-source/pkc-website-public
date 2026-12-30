@@ -89,11 +89,16 @@ try{
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  const panel=page.locator('#card-upload-card');
- await page.goto(MAIN+'/season2027/my-registration.html');
+ await page.goto(MAIN+'/season2027/my-registration.html#registration-next');
  await panel.getByRole('heading',{name:'学生证上传（人工核验）',exact:true}).waitFor();
  await page.locator('#pending-card').waitFor();
  await panel.locator('input[type=file]').waitFor();assert.equal(statusCalls,2,'one transient network failure gets exactly one read retry');assert.equal(reserveCalls,0);assert.equal(uploadCalls,0);
- const order=await page.locator('#registration-center > section').evaluateAll(nodes=>nodes.map(node=>node.id));
+ const jump=page.locator('.rc-registration-progress .rc-step-jump').first();
+ assert.equal(await jump.getAttribute('href'),'#card-upload-card');
+ assert.equal(await jump.innerText(),'上传学生证');
+ assert(!/提交申请后/.test(await page.locator('.rc-step-next').innerText()));
+ await page.locator('#card-upload-card:focus').waitFor({timeout:4000});
+ const order=await page.locator('#registration-stage-1 > section').evaluateAll(nodes=>nodes.map(node=>node.id));
  assert.equal(order.filter(Boolean)[0],'pending-card','PR39 leads with the explicit eligibility review status');assert(order.indexOf('card-upload-card')>order.indexOf('pending-card'));
  assert((await panel.textContent()).includes('申请版本：2 · 个人资料声明版本：pics-20261229 · 学生证用途声明版本：card-manual-20261229'));
  assert((await panel.textContent()).includes('仅由获授权核验人员人工查阅'));
@@ -131,12 +136,13 @@ try{
  failUpload={path:'upload',status:400,message:'synthetic invalid upload'};
  await uploadButton.click();
  await panel.getByText(/上传任务已创建但尚未完成/).waitFor();
+ assert.equal(await jump.innerText(),'查看上传进度');
  assert.equal(native.prepare('SELECT state FROM oa_card_file WHERE applicant=? AND application_version=2').get(subject).state,'reserved');
  // Re-submit pre-registration for a new version; rank is optional here (low rank entered for recruitment display only).
  await panel.getByRole('button',{name:'重新提交预注册（新申请版本）',exact:true}).click();
  await page.locator('#application-card form').waitFor();
  assert((await page.locator('#application-card').textContent()).includes('不设段位门槛'));
- assert((await page.locator('#application-card').textContent()).includes('钻石及以上是进入王者赛宝报名时的外部独立阶段门槛'));
+ assert((await page.locator('#application-card').textContent()).includes('之后在王者赛宝报名须达到钻石及以上'));
  const rankInput=page.getByLabel(/^段位（选填/);
  assert.equal(await rankInput.getAttribute('required'),null);assert.equal(await rankInput.evaluate(el=>el.tagName),'INPUT');
  await page.getByLabel('证件英文姓名').fill('CHAN TAI MAN');
@@ -145,6 +151,8 @@ try{
  await page.getByLabel('修业期结束').fill('2027-06-30');
  await page.getByLabel('中文游戏昵称').fill('青雲');
  await page.getByLabel('微信号').fill('demo_player_6');
+ assert.equal(await rankInput.isVisible(),false,'optional recruitment details start collapsed');
+ await page.locator('#application-card details.rc-heroes summary').click();
  await rankInput.fill('黄金');
  await page.getByLabel(/^首选分路/).selectOption('中路');
  await page.getByLabel(/我已阅读并同意合并个人资料收集声明/).click();
@@ -164,6 +172,9 @@ try{
  await panel.getByRole('button',{name:'重试上传',exact:true}).click();
  await page.locator('#rc-status').filter({hasText:'学生证已上传（申请版本 3），等待人工核验。'}).waitFor();
  await panel.getByText('已上传当前申请版本（版本 3），等待人工核验。',{exact:true}).waitFor();
+ assert.equal(await jump.getAttribute('href'),'#pending-card');
+ assert.equal(await jump.innerText(),'查看审核状态');
+ await jump.click();assert.equal(await page.evaluate(()=>document.activeElement.id),'pending-card');
  const row=native.prepare('SELECT id,object_key,state,byte_count,decision FROM oa_card_file WHERE applicant=? AND application_version=3').get(subject);
  assert.equal(row.state,'ready');assert(row.byte_count>0&&row.byte_count<=2*1024*1024);assert.equal(row.decision,null);
  const stored=await bucket.get(row.object_key);
@@ -192,9 +203,14 @@ try{
  await page.locator('#lang-toggle').click();
  await panel.getByRole('heading',{name:'Student card upload (manual review)',exact:true}).waitFor();
  await panel.getByText('Manual review: returned (Validity period needs review). Submit pre-registration again to create a new application version, then upload the card matching it.',{exact:true}).waitFor();
+ assert.equal(await jump.getAttribute('href'),'#card-upload-card');
+ assert.equal(await jump.innerText(),'Review corrections');
+ await jump.click();assert.equal(await page.evaluate(()=>document.activeElement.id),'card-upload-card');
  await panel.getByRole('button',{name:'Submit pre-registration again (new version)',exact:true}).click();
+ assert.equal(await jump.getAttribute('href'),'#application-card');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'application-card');
  await page.getByRole('heading',{name:'Pre-registration and eligibility review',exact:true}).waitFor();
- assert((await panel.textContent()).includes('Fill in and submit the pre-registration below to create a new application version'));
+ assert((await panel.textContent()).includes('Submit the corrected form to create a new application version'));
  // A backend intake closure disables even a returned-card reapply action.
  hk.intake=false;await page.reload();
  await panel.getByRole('button',{name:'Submit pre-registration again (new version)',exact:true}).waitFor();

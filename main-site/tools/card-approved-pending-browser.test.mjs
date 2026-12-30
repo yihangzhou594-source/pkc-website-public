@@ -34,6 +34,7 @@ try{
  const progress=page.locator('#pending-card'),cards=page.locator('#card-upload-card');
  await progress.getByRole('heading',{name:'证件已核验，资格审核待完成'}).waitFor();await page.locator('.rc-registration-progress').getByText(/学生证已通过人工核验，等待参赛资格确认/).waitFor();assert.equal(await page.locator('.rc-registration-progress [aria-current=step] .rc-step-number').innerText(),'1');
  assert.equal(await progress.getByText(/证件提交尚未完成/).count(),0);
+ const jump=page.locator('.rc-registration-progress .rc-step-jump').first();assert.equal(await jump.getAttribute('href'),'#pending-card');assert.equal(await jump.innerText(),'查看审核状态');
  await cards.getByText(/参赛资格尚待确认/).waitFor();assert.equal(await page.locator('#team-card').count(),0);assert.equal(await cards.locator('input[type=file]').count(),0);assert.equal(writes,0);
  await page.locator('#lang-toggle').click();await progress.getByRole('heading',{name:'Card verified · Eligibility review pending'}).waitFor();
  app='approved';await progress.getByRole('button',{name:'Refresh eligibility status'}).click();await page.locator('#team-card').waitFor();assert.equal(await progress.count(),0);assert.equal(await cards.locator('input[type=file]').count(),0);

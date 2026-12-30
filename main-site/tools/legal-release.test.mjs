@@ -14,7 +14,9 @@ test('approved public legal pages are real anonymous routes and not review draft
  assert(!/DeepSeek|Gemini/.test(privacy));
  const registration=source('season2027/my-registration.js');assert(!/cardPicsTitle:[^\n]*(待审|pending versions)|cardPicsIntro:[^\n]*(待审|draft notice)/.test(registration));
  assert.match(registration,/核验人员人工查阅/);assert.match(registration,/manual review/);
- assert.match(registration,/PICS_VERSION='pics-20261229',CARD_VERSION='card-manual-20261229'/);
- assert.match(registration,/application\?\.real_intake===true&&consentCurrent\(application\)/);
+ const guidance=source('season2027/registration-wizard.js');
+ assert.match(registration,/const registrationOpen=\(\)=>registrationIntakeOpen\(season,application\)/);
+ assert.match(guidance,/PICS_VERSION='pics-20261229',CARD_VERSION='card-manual-20261229'/);
+ assert.match(guidance,/application\?\.real_intake===true&&consentCurrent\(application\)/);
  assert(!/pics-2027-v2|card-2027-v2/.test(registration));
 });

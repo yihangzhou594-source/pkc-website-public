@@ -12,14 +12,17 @@ test('three-stage guidance follows verified state, not synthetic eligibility gat
  assert.equal(progress({application:{state:'returned'}}).key,'returned');
  const approved={application:{state:'approved'},review:{state:'no_team'},lobby:{own:null,teams:[]}};
  assert.equal(progress(approved).step,2);assert.equal(progress({...approved,lobby:{own:null,teams:[{request_pending:true}]}}).key,'awaitTeam');
- const member={...approved,lobby:{own:{captain:false}},review:{role:'member',can_confirm:true,state:'incomplete'}};
+ const member={...approved,lobby:{own:{captain:false}},review:{role:'member',can_confirm:true,state:'incomplete',version:'att-v1',terms:'Fixture text',membership_id:'member'}};
  assert.equal(progress(member).key,'confirm');assert.equal(registrationStepStatus(progress(member),2),'teamManaged');assert.equal(registrationStepStatus(progress(member),3),'active');assert.equal(progress({...member,review:{...member.review,confirmed_at:'fixture'}}).key,'member');
+ for(const patch of [{version:null},{terms:' '},{membership_id:null},{can_confirm:false}])assert.equal(progress({...member,review:{...member.review,...patch}}).key,'unavailable');
  const captain={...approved,lobby:{own:{team:'fixture',captain:true}},review:{team_id:'fixture',role:'captain',confirmed_at:'fixture',state:'incomplete',members:[{alias:'Captain',self:true,confirmed:true}]}};
  assert.equal(progress(captain).key,'recruit');assert.equal(registrationStepStatus(progress(captain),2),'teamManaged');
  const ready={...captain.review,state:'ready',revision:'a'.repeat(64),members:roster()};
  assert.equal(progress({...captain,review:ready}).key,'captain');
  assert.equal(progress({...captain,review:{...ready,team_id:'another'}}).key,'unavailable');
- const accepted={application:{state:'approved'},review:{state:'accepted'},lobby:null};assert.equal(progress(accepted).key,'registered');assert.equal(progress({...accepted,review:{state:'accepted',team_status:'withdrawn'}}).key,'terminal');assert.equal(progress({...accepted,season:{archived:true}}).key,'archived');
+ const accepted={application:{state:'approved'},review:{state:'accepted',slot:3,accepted_at:'2027-01-12T04:30:00Z',team_status:'active',team_status_revision:0},lobby:null};assert.equal(progress(accepted).key,'registered');assert.equal(progress({...accepted,review:{...accepted.review,team_status:'withdrawn'}}).key,'terminal');assert.equal(progress({...accepted,season:{archived:true}}).key,'archived');
+ assert.equal(progress({...accepted,review:{state:'accepted'}}).key,'unavailable');
+ for(const state of ['reserved','uploading','retired'])assert.equal(progress({application:{state:'pending'},cardStatusConfirmed:true,cardStatus:{case:{state}}}).key,'cardProgress');
  assert.equal(progress({...approved,open:false}).key,'blocked');assert.equal(registrationStepStatus(progress({...captain,open:false}),2),'closed');
 });
 

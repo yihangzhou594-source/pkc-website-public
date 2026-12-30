@@ -6,7 +6,10 @@ import {SUPABASE_URL,SUPABASE_KEY} from './supabase-public.js';
 
 import {SESSION_KEY,sessionSnapshot,updateRegistrationChrome} from './main-session.js';
 import {createWeeklyAvailability,validateWeeklyResponse,weeklyPhone} from './weekly-availability.js';
-import {layoutRegistrationWizard,refreshRegistrationWizardProgress,refreshWeeklyLink,verifiedCaptainRoster,receiptTransition} from './registration-wizard.js';
+import {
+ layoutRegistrationWizard,refreshRegistrationWizardProgress,refreshWeeklyLink,verifiedCaptainRoster,receiptTransition,
+ validReceipt,registrationIntakeOpen,consentCurrent,canConfirmAttendance,focusRegistrationSection
+} from './registration-wizard.js';
 import {readRecruitmentProfile,recruitmentPayload,recruitmentReceipt,validRecruitmentRank,validRecruitmentHeroes} from './recruitment-profile.js';
 let activeSession=null,authStatus='unavailable',loadEpoch=0,identityEpoch=0,firstRegistrationEntry=location.pathname==="/season2027/my-registration";
 const LANES=['对抗路','打野','中路','发育路','游走'];
@@ -218,7 +221,7 @@ const CARD_TEXT={
   cardNeedApply:'请先在下方完成并提交预注册；提交后即可在本页最上方上传与当前申请版本对应的学生证。',
   cardReturnedApp:'预注册已退回：请先在下方核对资料并重新提交（生成新的申请版本），再上传与新版本对应的学生证。',
   cardApproved:'预注册已审核通过，无需再次上传学生证。如核验人员要求补证，请按工作人员指引处理。',
-  cardReapplyNote:'请填写下方预注册资料并提交，以生成新的申请版本；提交成功后可在本卡片上传与新版本对应的学生证。',
+  cardReapplyNote:'请先提交补正后的资料，再为新申请上传学生证。',
   cardVersion:'申请版本：{version} · 个人资料声明版本：{pics} · 学生证用途声明版本：{card}',
   cardConsent:'上传前请确认：这是本人的学生证，上传至本次申请供人工核对（申请版本：{version}）。',
   cardFileLabel:'选择/拍摄本人学生证（PNG 或 JPEG）',
@@ -272,7 +275,7 @@ const CARD_TEXT={
   cardNeedApply:'Complete and submit the pre-registration below first; after submission you can upload the student card matching the current application version at the top of this page.',
   cardReturnedApp:'Pre-registration was returned: check the details below and submit again to create a new application version, then upload the card matching that new version.',
   cardApproved:'Pre-registration has been approved; no new student card upload is needed. If a reviewer asks for replacement evidence, follow staff instructions.',
-  cardReapplyNote:'Fill in and submit the pre-registration below to create a new application version; after success you can upload the matching student card in this card.',
+  cardReapplyNote:'Submit the corrected form to create a new application version. Then upload the matching student card.',
   cardVersion:'Application version: {version} · PICS version: {pics} · Student card statement version: {card}',
   cardConsent:'Before uploading I confirm this is my own card, submitted for manual verification of application version {version}.',
   cardFileLabel:'Choose or photograph your student card (PNG or JPEG)',
@@ -374,7 +377,25 @@ function identityContext(){return {epoch:identityEpoch,id:activeSession?.user?.i
 function isCurrentIdentity(context){return context.epoch===identityEpoch&&context.id===activeSession?.user?.id;}
 function assertCurrentIdentity(context){if(!isCurrentIdentity(context))throw {code:'stale_context'};}
 let closedReceipt=null;
+// One arrival from the signed-in account, never a command or a stored task.
+// A subsequent user gesture, loss of identity or redraw cancels the jump.
+const arrival=location.hash==='#registration-next'?new AbortController():null;
+if(arrival)for(const event of ['focusin','pointerdown','keydown','wheel','touchstart','hashchange','pagehide']){
+ window.addEventListener(event,()=>arrival.abort(),{signal:arrival.signal,passive:true,capture:true});
+}
+function focusOnArrival(target){
+ if(!arrival||arrival.signal.aborted)return;
+ const context=identityContext();
+ requestAnimationFrame(()=>{
+  if(arrival.signal.aborted)return;
+  arrival.abort();
+  if(location.hash==='#registration-next'&&isCurrentIdentity(context)&&root.contains(target)&&document.activeElement===document.body){
+   focusRegistrationSection(target);
+  }
+ });
+}
 function discardPrivateState({keepTerminal=false}={}){
+ arrival?.abort();
  // A temporary SDK failure clears credentials, drafts, requests and panels,
  // but is not evidence of a sign-out. Keep only the scoped revocation fence.
  if(keepTerminal&&closedReceipt)closedReceipt.context={id:closedReceipt.context.id,epoch:identityEpoch+1};
@@ -392,9 +413,7 @@ async function requireSession(context=identityContext()){
  if(result.state!=='authenticated'||!context.id||result.session.user.id!==context.id)throw {code:'login_required'};
  activeSession=result.session;return activeSession;
 }
-const PICS_VERSION='pics-20261229',CARD_VERSION='card-manual-20261229';
-const consentCurrent=app=>app?.pics_version===PICS_VERSION&&app?.card_version===CARD_VERSION;
-const registrationOpen=()=>matchesSeasonScope(season,LEGACY_SCOPE)&&season.registration_open===true&&!season.archived&&!season.full&&application?.real_intake===true&&consentCurrent(application);
+const registrationOpen=()=>registrationIntakeOpen(season,application);
 function errorText(error){
  const key=ERROR_KEYS[error?.code];
  if(key)return t(key);
@@ -839,7 +858,7 @@ function cardUploadPanel(){
  }
  card.append(h('p',{class:'muted'},ct('cardVersion',{version,pics:application.pics_version??'—',card:application.card_version??'—'})));
  const record=cardStatus?.case||null;
- const reapply=()=>{if(!registrationOpen())return;clearCardPreview();cardDraft=null;forceReapply=true;cardNotice=null;retryUpload=null;render();};
+ const reapply=()=>{if(!registrationOpen())return;clearCardPreview();cardDraft=null;forceReapply=true;cardNotice=null;retryUpload=null;render();focusRegistrationSection(root.querySelector('#application-card'));};
  if(record){
   if(record.state==='ready'&&!record.decision){card.append(h('p',{class:'rc-notice ok',role:'status'},ct('cardStatusReady',{version})));const preview=renderCardPreview();if(preview)card.append(preview);}
   else if(record.decision==='approved')card.append(h('p',{class:'rc-notice ok',role:'status'},ct('cardStatusApproved',{version})));
@@ -1217,8 +1236,10 @@ function teamServicesAllowed(){
  return review?.state==='accepted'?!terminalTeam():sameDraftTeam(review,lobby?.own);
 }
 function acceptedCard(){
+ const unresolved=!terminalTeam()&&!validReceipt(review);
  return h('section',{class:'card',id:'accepted-card'},
-  h('h2',{},terminalTeam()?(lang==='en'?'Registration history':'历史报名记录'):t('acceptedTitle')),
+  h('h2',{},unresolved?(lang==='en'?'Registration record':'报名记录'):terminalTeam()?(lang==='en'?'Registration history':'历史报名记录'):t('acceptedTitle')),
+  unresolved?h('p',{class:'rc-notice warn'},lang==='en'?'Receipt needs verification. Refresh the page to check your registration.':'回执信息不完整，请刷新页面核对报名结果。'):
   h('p',{class:terminalTeam()?'rc-notice warn':'rc-notice ok'},terminalTeam()?(lang==='en'?(review.team_status==='withdrawn'?'This team has officially withdrawn.':'This team has been officially disqualified.')+' Your registration receipt remains on record; team services are closed. Contact the organizers if you believe this decision is incorrect.':(review.team_status==='withdrawn'?'本队已正式退赛。':'本队已正式取消参赛资格。')+' 原报名记录保留，本队参赛功能已关闭。如对决定有异议，请联系组委会。'):t('acceptedNote')),
   h('dl',{class:'rc-facts'},
    h('div',{},h('dt',{},t('acceptedTeam')),h('dd',{},review.team_name||'—')),
@@ -1341,7 +1362,7 @@ function ownTeamBlocks(lobbyData,reviewData,open){
     h('summary',{},(lang==='en'?'View commitment · ':'查看承诺原文 · ')+reviewData.version),...terms));
   }else{
    attendance.append(...terms);
-   if(reviewData.can_confirm===true&&hasTerms&&reviewData.membership_id){
+   if(canConfirmAttendance(reviewData)){
     const check=h('input',{type:'checkbox',disabled:!open||busy});
     const button=h('button',{type:'button',class:'btn',disabled:true,onclick:()=>{
      if(!registrationOpen()||check.disabled||!check.checked||!check.isConnected||review!==reviewData)return;
@@ -1616,7 +1637,9 @@ function render(){
  else if(state==='pending'){root.append(pendingCard());if(uploadPanel)root.append(uploadPanel);root.append(nextStepsCard());}
  else if(state==='approved'){if(uploadPanel)root.append(uploadPanel);root.append(teamView());const weeklyPanel=!teamServicesAllowed()?null:weeklyAvailability.panel(lang,{showDisabled:location.hash==='#weekly-availability'});if(weeklyPanel){root.append(weeklyPanel);if(!weeklyAnchorApplied&&location.hash==='#weekly-availability'){weeklyAnchorApplied=true;requestAnimationFrame(()=>{if(weeklyPanel.isConnected)weeklyPanel.scrollIntoView({block:'start',behavior:'instant'});});}}root.append(nextStepsCard());}
  else root.append(h('section',{class:'card'},h('h2',{},t('errGeneric'))));
- const profile=recruitProfilePanel(),cancel=cancellationPanel();if(profile)root.append(profile);if(cancel)root.append(cancel);layoutRegistrationWizard(root,{application,review,lobby,season,forceReapply,open:registrationOpen(),lang,cardStatus,cardStatusConfirmed:!!verifiedCardStatus()});if(previewEligible())paintCardPreview();paintUpdateBanner();
+ const profile=recruitProfilePanel(),cancel=cancellationPanel();if(profile)root.append(profile);if(cancel)root.append(cancel);
+ const target=layoutRegistrationWizard(root,{application,review,lobby,season,forceReapply,open:registrationOpen(),lang,cardStatus,cardStatusConfirmed:!!verifiedCardStatus()});if(previewEligible())paintCardPreview();paintUpdateBanner();
+ focusOnArrival(target);
 }
 
 function applyLanguage(){

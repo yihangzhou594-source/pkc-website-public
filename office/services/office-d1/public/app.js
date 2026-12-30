@@ -632,6 +632,20 @@ function playerUpcoming(m){const t=Date.parse(m?.scheduled_at);return playerConf
 function playerOrderedMatches(){return list(data.matches).slice().sort((a,b)=>(Date.parse(a.scheduled_at)||Infinity)-(Date.parse(b.scheduled_at)||Infinity)||text(a.code).localeCompare(text(b.code)));}
 function playerDuration(m){const n=Number(m?.duration_minutes);return Number.isInteger(n)&&n>0?playerLabel(make('span','player-duration'),'预留 '+n+' 分钟',n+' min reserved'):null;}
 function playerPair(m){const t=make('span','player-pair',(m.team_a_name||teamName(m.team_a))+' vs '+(m.team_b_name||teamName(m.team_b)));t.dataset.userContent='';return t;}
+function openPlayerPolls(){
+ // Only the home shortcut prioritises the match poll. Other routes keep the weekly panel open.
+ show('event-availability');
+ if(current!=='event-availability'||!playerRole(data?.user?.role))return;
+ const heading=view.querySelector('.player-poll-heading h2');
+ const weekly=heading?.closest('.player-poll-heading')?.parentElement?.querySelector(':scope > .weekly-availability');
+ if(!heading||!weekly)return;
+ const more=make('details');
+ weekly.replaceWith(more);
+ more.append(playerLabel(make('summary','player-secondary'),'查看每周约时说明和入口','Weekly availability: instructions and link'),weekly);
+ heading.tabIndex=-1;
+ heading.focus();
+ heading.scrollIntoView({block:'center'});
+}
 function playerHome(){
  const u=data.user,role=u.role,team=list(data.teams).find(t=>t.id===u.team_id),head=make('header','intro');head.append(playerHeading('h1','我的队伍','My Team'));view.append(head);
  const teamMeta=make('p','player-team-meta');if(team?.name){const name=make('strong','',team.name);name.dataset.userContent='';teamMeta.append(name,document.createTextNode(' · '));}teamMeta.append(playerLabel(make('span'),role==='captain'?'队长':'队员',role==='captain'?'Captain':'Player'));head.append(teamMeta);
@@ -640,12 +654,20 @@ function playerHome(){
  if(next){period.append(playerPair(next),playerStamp(make('p','player-match-time'),next.scheduled_at));const info=make('p','help');info.append(make('span','',next.code+' · BO'+next.best_of),document.createTextNode(' · '),playerLabel(make('span'),'已正式发布','Published'));const duration=playerDuration(next);if(duration)info.append(document.createTextNode(' · '),duration);period.append(info);}
  else period.append(playerLabel(make('p','player-empty'),'本队暂无已正式发布的未来比赛。','No confirmed upcoming match for your team.'));
  period.append(playerButton('查看比赛安排','View match schedule',()=>show('matches'),'player-secondary'));top.append(period);
- const week=make('div','player-weekly-action');week.append(playerHeading('h2','每周可用时间','Weekly availability'),playerLabel(make('p','help'),role==='captain'?'约时开放后，参与队内投票，再汇总时段提交组委会。':'约时开放后，选择自己可以参赛的时段供队长汇总。',role==='captain'?'When weekly availability opens, vote with your team and submit the agreed slots to the committee.':'When weekly availability opens, mark when you can play for your captain to consolidate.'),playerAnchor('查看每周约时','View weekly availability',playerWeeklyUrl,'player-primary-link'));
- week.append(playerButton('单场比赛约时','Individual match polls',()=>show('event-availability'),'player-secondary'));top.append(week);
+ const week=make('div','player-weekly-action'),captain=role==='captain';
+ week.append(playerHeading('h2','每周可用时间','Weekly availability'),
+  playerLabel(make('p','help'),captain?'约时开放后，先填本人时段，再汇总全队。':'约时开放后，选出能参赛的时段，由队长汇总。',captain?'When voting opens, add your times and submit the team’s choices.':'When voting opens, choose when you can play. Your captain submits the team’s choices.'),
+  playerAnchor(captain?'填写并汇总可用时间':'填写我的可用时间',captain?'Vote and submit team availability':'Vote on my availability',playerWeeklyUrl,'player-primary-link'));
+ week.append(playerButton('单场比赛约时','Individual match polls',openPlayerPolls,'player-secondary'));top.append(week);
  const quick=panel();quick.classList.add('player-quick');quick.append(playerHeading('h2','我的事项','My tasks'));const actions=make('div','player-actions');actions.append(playerButton('通知与待办','Notifications & tasks',()=>show('notifications')),playerButton('文书中心','Document centre',()=>show('documents')),playerButton('赛事现场','Match operations',()=>show('operations')));quick.append(actions);
 }
 function playerMatchesPage(){
- const head=make('header','intro');head.append(playerHeading('h1','比赛安排','Match Schedule'),playerLabel(make('p'),'按开赛时间查看本队比赛（香港时间）。','Your team’s matches by scheduled start (Hong Kong time).'));view.append(head);
+ const head=make('header','intro');
+ row(head).append(playerHeading('h1','比赛安排','Match Schedule'),playerButton('返回我的队伍','Back to my team',()=>{
+  show('home');
+  view.querySelector('.player-next-match .player-secondary')?.focus();
+ },'player-secondary'));
+ head.append(playerLabel(make('p'),'按开赛时间查看本队比赛（香港时间）。','Your team’s matches by scheduled start (Hong Kong time).'));view.append(head);
  if(data.formalEnabled!==true)formalBanner();
  const ms=playerOrderedMatches(),upcoming=ms.filter(playerUpcoming),other=ms.filter(m=>!playerUpcoming(m));
  function renderGroup(rows,zh,en,emptyText){const p=panel();p.classList.add('player-match-group');p.append(playerHeading('h2',zh,en));if(!rows.length){p.append(playerLabel(make('p','player-empty'),...emptyText));return;}

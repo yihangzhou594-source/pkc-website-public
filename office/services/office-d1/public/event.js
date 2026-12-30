@@ -175,7 +175,7 @@
   const section=add(view,'section');section.className='panel weekly-availability';
   weeklyText(section,'h2','队伍每周可用时间','Weekly team availability');
   const link=weeklyText(section,'a',role==='captain'?'前往队内投票及正式提交':'前往队内投票',role==='captain'?'Vote and submit team availability':'Vote on team availability','weekly-main-link player-primary-link');link.href=weeklyMain;
-  weeklyText(section,'p',role==='captain'?'查看队内投票及备注，汇总重合时段后向组委会正式提交。':'选择你能参赛的时段及队内备注，由队长汇总提交。',role==='captain'?'Review team votes and notes, then submit the agreed slots to the committee.':'Vote on your available slots and leave a note for your captain.','help player-weekly-detail');
+  weeklyText(section,'p',role==='captain'?'队长与队员均可在队内选择可赛时段。请核对备注，汇总后提交组委会。':'队员可在队内选择可赛时段、填写备注，由队长汇总提交。',role==='captain'?'Vote with your team, review notes and submit the agreed times to the committee.':'Choose your times and add a note. Your captain submits the team’s choices.','help player-weekly-detail');
   weeklyText(section,'p','首周在报名截止前提交；后续每周至少提前两周。截止后如需修改，请联系组委会。','First week: before registration closes. Later weeks: at least two weeks ahead. Contact the committee for changes after the deadline.','help');
  }
  function weeklyAvailabilityPanel(view,api,notify,showError){

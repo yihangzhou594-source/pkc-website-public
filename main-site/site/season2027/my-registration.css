@@ -199,7 +199,7 @@
 /* Keep the authorised roster together with the confirmation it describes. */
 #attendance-commitment,#registration-submit{padding:.85rem 1rem}
 .rc #team-card :is(#attendance-commitment,#registration-submit) h3{margin:0 0 .5rem}
-#attendance-commitment,#team-roster{scroll-margin-top:7rem}
+#attendance-commitment,#team-roster,#team-card,#application-card,#card-upload-card,#pending-card,#accepted-card,.rc-registration-progress{scroll-margin-top:7rem}
 :is(#attendance-commitment,#team-roster,#weekly-availability):focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 .rc-full-recruitment>summary,.rc-other-teams summary,.rc-confirmed-terms summary{min-height:44px;align-content:center;cursor:pointer;color:var(--blue);font-weight:600;overflow-wrap:anywhere}
 .rc-roster-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin:1rem 0 .5rem}
