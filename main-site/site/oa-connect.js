@@ -12,7 +12,7 @@ import {SESSION_KEY,sessionSnapshot} from './season2027/main-session.js';
  const state=states.get('state');
 
  const showRetry=(zh,english,{checkAccount=false,checkRegistration=false}={})=>{
-  status.setAttribute('role','alert');status.textContent=say(zh,english);retry.hidden=false;
+  status.setAttribute('aria-busy','false');status.setAttribute('role','alert');status.textContent=say(zh,english);retry.hidden=false;
   login.hidden=!checkAccount;registration.hidden=!checkRegistration;
   // A confirmed invalid bearer must not immediately return to this bridge from
   // the account page's existing automatic continuation. Reconnect explicitly.
@@ -44,7 +44,7 @@ import {SESSION_KEY,sessionSnapshot} from './season2027/main-session.js';
  const token=typeof candidate==='string'&&candidate.length<=4096&&/^[\w-]+\.[\w-]+\.[\w-]+$/.test(candidate)?candidate:null;
 
  if(!token){
-  status.textContent=say('请先登录官网，登录成功后将自动返回赛事工作台。','Sign in to the website first. You will return to the workbench automatically.');
+  status.setAttribute('aria-busy','false');status.textContent=say('请先登录官网，登录成功后将自动返回赛事工作台。','Sign in to the website first. You will return to the workbench automatically.');
   login.hidden=false;
   return;
  }

@@ -25,7 +25,17 @@ function append(parent, tag, value = '') {
  return element;
 }
 
+function setPlaceholder(region,pending,rows){
+ const placeholder=region?.querySelector('[data-prediction-loading]');
+ if(!placeholder)return;
+ const visible=pending&&rows.childElementCount===0;
+ placeholder.setAttribute('aria-busy',String(visible));
+ placeholder.hidden=!visible;
+}
+
 function feedback(node,message,state='info'){
+ // Dynamic status owns its translations after the first runtime update.
+ node.removeAttribute('data-en');node.removeAttribute('data-zh-original');
  node.classList.add('prediction-feedback');
  node.dataset.feedback=state;
  node.setAttribute('role',state==='error'?'alert':'status');
@@ -292,6 +302,8 @@ async function renderLeaderboard(epoch) {
  if(!leaderboard||epoch!==renderEpoch)return;
  const status = leaderboard.querySelector('[role="status"],[role="alert"]');
  const entries = leaderboard.querySelector('ol');
+ setPlaceholder(leaderboard,true,entries);
+ feedback(status,L('正在读取竞猜积分榜。','Loading the prediction leaderboard.'),'pending');
  try {
   const board = await request('/leaderboard');
   if(epoch!==renderEpoch)return;
@@ -313,7 +325,7 @@ async function renderLeaderboard(epoch) {
   if(epoch!==renderEpoch)return;
   entries.replaceChildren();
   feedback(status,L('暂时无法读取竞猜积分榜。', 'The prediction leaderboard is temporarily unavailable.'),'error');
- }
+ }finally{if(epoch===renderEpoch)setPlaceholder(leaderboard,false,entries);}
 }
 
 function renderSummary(own) {
@@ -328,6 +340,10 @@ function renderSummary(own) {
   : L('你尚未有已结算的竞猜积分（账户可用积分以商城余额为准）。', 'You have no settled prediction points yet (see the Points Shop for available balance).');
 }
 
+function markPublicReady(){list.inert=false;list.removeAttribute('aria-busy');}
+function showPersonalLoading(zh,english){
+ if(summary){summary.hidden=false;summary.textContent=L(zh,english);}
+}
 function adoptAccount(accountId) {
  if(activeAccountId!==accountId){drafts.clear();submissions.clear();}
  activeAccountId=accountId;
@@ -342,13 +358,15 @@ async function render() {
  // refresh first detaches private actions/receipts; it does not hide readable
  // public cards while the account or personal prediction service is pending.
  if(predictions){
+  predictions.dataset.personalState='pending';
   void renderLeaderboard(epoch);
   for(const node of list.querySelectorAll('[data-prediction-private]'))node.remove();
   renderSummary(null);if(login)login.hidden=true;
  }
- if(charts)chartFeedback('正在核对已公布赛程…','Checking the published schedule…','pending');
+ if(charts)chartFeedback('正在核对已发布的统计图…','Checking published match charts…','pending');
  else feedback(notice,L('正在核对已公布赛程…','Checking the published schedule…'),'pending');
  clearTimeout(cutoffTimer);updateTimeline=()=>{};list.inert=true;list.setAttribute('aria-busy','true');
+ setPlaceholder(view,true,list);
  try {
   const started=performance.now();
   const snapshotPending=predictions?sessionSnapshot():Promise.resolve(null);
@@ -356,6 +374,7 @@ async function render() {
   if(epoch!==renderEpoch)return;
 
   const matches = matchesIn(state);
+  setPlaceholder(view,false,list);
   if (charts) {
    list.replaceChildren();
    if (state.archived || !state.schedule_public) renderCharts([]);
@@ -364,10 +383,12 @@ async function render() {
   }
   if(state.archived||!state.schedule_public){
    show(state.archived?L('本届赛程已归档。','This season is archived.'):L('赛程待公布。','The schedule has not been published yet.'));
-   list.inert=false;
+   markPublicReady();
+   showPersonalLoading('正在核对登录状态…','Checking sign-in…');
    const snapshot=await snapshotPending;if(epoch!==renderEpoch)return;
    adoptAccount(snapshot.session?.user?.id||null);
    if(login)login.hidden=snapshot.state!=='signed-out';
+   renderSummary(null);
    return;
   }
   if (!matches.length) show(L('目前没有已公布的比赛。','No published matches yet.'));
@@ -410,15 +431,17 @@ async function render() {
   updateTimeline();
   // Only public nodes exist at this point. They are readable even if the SDK
   // or the independently authorized /mine request is slow.
-  list.inert=false;
+  markPublicReady();
+  showPersonalLoading('正在核对登录状态…','Checking sign-in…');
   const snapshot=await snapshotPending;if(epoch!==renderEpoch)return;
   const accountId=snapshot.session?.user?.id||null;
   adoptAccount(accountId);
   let token=snapshot.session?.access_token||null,mine=[];
   let personalUnavailable=snapshot.state==='unavailable';
   if(login)login.hidden=snapshot.state!=='signed-out';
+  if(!token)renderSummary(null);
   if(token){
-   if(summary){summary.hidden=false;summary.textContent=L('正在读取个人竞猜…','Loading your predictions…');}
+   showPersonalLoading('正在读取个人竞猜…','Loading your predictions…');
    try{
     const own=await request('/mine',{},token);if(epoch!==renderEpoch)return;
     if(!Array.isArray(own.predictions))throw Error('Unexpected receipts');
@@ -438,7 +461,16 @@ async function render() {
     }
    }catch(error){
     if(epoch!==renderEpoch)return;
-    token=null;personalUnavailable=error.status!==401;
+    let rejected=error.status===401;
+    if(rejected){
+     const latest=await sessionSnapshot();if(epoch!==renderEpoch)return;
+     if(latest.state==='authenticated'&&latest.session.user.id!==accountId){void render();return;}
+     if(latest.state==='signed-out')adoptAccount(null);
+     // A rejected credential must not make a freshly authenticated owner or
+     // rotated credential look signed out. Do not retry indefinitely.
+     rejected=latest.state==='signed-out'||(latest.state==='authenticated'&&latest.session.access_token===token);
+    }
+    token=null;personalUnavailable=!rejected;
     if(login)login.hidden=personalUnavailable;
     renderSummary(null);
    }
@@ -468,7 +500,7 @@ async function render() {
   if(charts){list.replaceChildren();chartFeedback('暂时无法读取赛事数据，请稍后再试。', 'Match data is temporarily unavailable. Please try again later.','error');}
   else show(L('暂时无法读取正式赛程，请稍后再试。', 'The official schedule is temporarily unavailable. Please try again later.'),'error');
  } finally {
-  if(epoch===renderEpoch){list.inert=false;list.removeAttribute('aria-busy');}
+  if(epoch===renderEpoch){setPlaceholder(view,false,list);markPublicReady();if(predictions)predictions.dataset.personalState='done';}
  }
 }
 

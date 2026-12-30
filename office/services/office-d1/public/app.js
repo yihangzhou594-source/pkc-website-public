@@ -101,6 +101,38 @@ function row(parent,cls=''){const el=make('div','row '+cls);parent.append(el);re
 function empty(parent,msg='暂无记录。'){parent.append(make('div','empty',msg));}
 function badge(label,cls=''){return make('span','pill '+cls,label)}
 const feedbackText=(zh,en)=>window.pkcLanguage?.get()==='en'?en:zh;
+// A loading-only region has no stale data or actionable placeholders. Its live
+// status remains outside the inert skeleton. Completion is scoped to the node
+// that created it, so a late response cannot erase a replacement page.
+function initialLoading(parent,zh='正在读取…',en='Loading…'){
+ const holder=make('div','oa-loading-state'),message=make('p','oa-loading-status');
+ message.setAttribute('role','status');message.setAttribute('aria-live','polite');message.setAttribute('aria-atomic','true');
+ const sk=make('section','oa-skeleton');sk.setAttribute('aria-busy','true');sk.setAttribute('aria-hidden','true');sk.inert=true;
+ sk.append(make('h2'),make('p'),make('p'));holder.append(message,sk);parent.append(holder);
+ const render=()=>feedbackText(zh,en);
+ // Bind to the shared language service only after insertion; its WeakMap
+ // handles subsequent language changes without per-request event listeners.
+ requestAnimationFrame(()=>{if(holder.isConnected){if(window.pkcLanguage?.bindText)window.pkcLanguage.bindText(message,render);else message.textContent=render();}});
+ return ()=>holder.remove();
+}
+window.pkcInitialLoading=initialLoading;
+// Native composition where available; preserve the read deadline on older
+// Safari by forwarding cancellation to an ordinary AbortController.
+function readDeadline(ms,base=null){
+ if(typeof AbortSignal.timeout==='function'&&(!base||typeof AbortSignal.any==='function'))return {signal:base?AbortSignal.any([base,AbortSignal.timeout(ms)]):AbortSignal.timeout(ms),done:()=>{}};
+ const controller=new AbortController(),abort=()=>controller.abort();
+ if(base?.aborted)abort();else base?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,ms);return {signal:controller.signal,done:()=>{clearTimeout(timer);base?.removeEventListener('abort',abort);}};
+}
+window.pkcReadDeadline=readDeadline;
+const startupStatus=view.querySelector('.oa-loading-status');
+if(startupStatus){const render=()=>feedbackText('正在核对登录状态…','Checking sign-in status…');if(window.pkcLanguage?.bindText)window.pkcLanguage.bindText(startupStatus,render);else startupStatus.textContent=render();}
+function startDetail(zh,en){view.replaceChildren();notify('');return initialLoading(view,zh,en);}
+function failedDetail(error,back,retry){
+ if(error?.status===401)throw error;
+ view.replaceChildren();const p=panel(feedbackText('暂时无法读取详情','Unable to load details'),feedbackText('请重新读取，或返回列表。','Retry or return to the list.'));
+ p.append(button(feedbackText('重新读取','Retry'),retry,'primary'),button(feedbackText('返回列表','Back to list'),()=>show(back)));throw error;
+}
 function notify(message,error=false,state='success'){status.classList.toggle('error',error);status.dataset.feedback=error?'error':state;status.setAttribute('role',error?'alert':'status');status.setAttribute('aria-live',error?'assertive':'polite');status.setAttribute('aria-atomic','true');status.hidden=!message;status.textContent=text(message);}
 function finishPending(){if(status.dataset.feedback==='pending')notify('');else if(!status.hidden){const r=status.getBoundingClientRect();if(r.top<64||r.bottom>window.innerHeight)status.scrollIntoView({block:'nearest'});}}
 function sessionExpired(reason='expired'){renderLogin();notify(reason==='identity'?feedbackText('工作台身份已经变化，请重新登录核对。','Your workbench identity changed. Sign in again to verify it.'):feedbackText('登录状态已失效，请重新登录。','Your workbench session has expired. Sign in again.'),true);}
@@ -109,8 +141,8 @@ const errorText={400:'填写内容不符合要求，请检查后重试。',401:'
 async function rawApi(path,body,{timeoutMs}={}){
   const options={method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}};
   if(body!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(body);}
-  if(timeoutMs)options.signal=AbortSignal.timeout(timeoutMs);
-  let response;
+  const deadline=timeoutMs||body===undefined?readDeadline(timeoutMs||15000):null;if(deadline)options.signal=deadline.signal;
+  try{let response;
   try{response=await fetch(path,options);}catch{throw Object.assign(new Error('暂时无法连接工作台，请检查网络后重试。'),{status:503});}
   if(!response.ok){
     const e=new Error(errorText[response.status] || '工作台暂时无法处理此请求，请稍后重试。');
@@ -118,6 +150,7 @@ async function rawApi(path,body,{timeoutMs}={}){
   }
   if(response.status===204)return {};
   try{return await response.json()}catch{throw new Error('服务器返回异常，请刷新后重试。')}
+  }finally{deadline?.done();}
 }
 async function api(path,body){
  const generation=workspaceGeneration,ensure=()=>{if(generation!==workspaceGeneration)throw staleWorkspace();};
@@ -233,11 +266,13 @@ function mainAuthForm(parent,config,link=false,activationOnly=false){
  },link?()=>show(current):undefined);
 }
 async function openMainLink(){
- const config=await api('/api/auth/main/config');
  if(!data||data.mainLinked)return;
- view.replaceChildren();title('关联官网账号','仅关联当前登录的 OA 账号。OA 不保存官网密码、学号或学生证资料。');
- const p=panel('验证本人官网身份','首次关联后，可直接使用官网 UID 与密码登录 OA；原有 OA 权限不变。');mainAuthForm(p,config,true);
- view.querySelector('input')?.focus();
+ const epoch=++detailEpoch,back=current;releaseReview();const finish=startDetail('正在读取关联方式…','Loading account-linking options…');
+ try{const config=await api('/api/auth/main/config');if(epoch!==detailEpoch||!data)return;if(data.mainLinked){show(back);return;}
+  view.replaceChildren();title('关联官网账号','仅关联当前登录的 OA 账号。OA 不保存官网密码、学号或学生证资料。');
+  const p=panel('验证本人官网身份','首次关联后，可直接使用官网 UID 与密码登录 OA；原有 OA 权限不变。');mainAuthForm(p,config,true);
+  view.querySelector('input')?.focus();
+ }catch(error){if(epoch===detailEpoch)failedDetail(error,back,openMainLink);}finally{finish();}
 }
 
 function renderLogin(){
@@ -254,7 +289,9 @@ function renderLogin(){
   const bf=formAt(bootstrap,'/api/auth/bootstrap','主席初始化');field(bf,'工作台昵称','alias',{required:true,maxlength:40,help:'请使用工作昵称，不填写身份证、学生证或真实姓名。'});const sec=field(bf,'主席初始化密钥','secret',{type:'password',required:true,autocomplete:'off'});
   formButtons(bf,'初始化主席账号',async fd=>{const r=await api('/api/auth/bootstrap',{alias:get(fd,'alias'),secret:get(fd,'secret')});sec.value='';if(r.loginKey)await secretOnce('请保存主席登录密钥',r.loginKey,loadDashboard);else await loadDashboard();});
   p.append(bootstrap);
+  const finishConfig=initialLoading(view,'正在读取登录方式…','Loading sign-in options…');
   api('/api/auth/main/config').then(config=>{
+    finishConfig();
     if(!p.isConnected||data)return;
     const officialMode=config.registrationAuth||location.hostname==='oa.pkc.example.invalid';
     if(!officialMode){p.style.display='';p.insertBefore(invite,bootstrap);}
@@ -267,7 +304,7 @@ function renderLogin(){
     if(config.rememberEnabled&&config.bridgeEnabled&&config.registrationAuth){const activation=make('details');activation.append(make('summary','','首次获邀管理员？使用邀请码激活'));mainAuthForm(activation,config,false,true);section.append(activation);}else{mainAuthForm(section,config);}
     p.before(section);if(officialMode)p.remove();
   }).catch(e=>{
-    if(!p.isConnected||data)return;
+    finishConfig();if(!p.isConnected||data)return;
     if(e.status===404&&location.hostname!=='oa.pkc.example.invalid'){p.style.display='';p.insertBefore(invite,bootstrap);}
     else{const errorPanel=make('section','panel');append(errorPanel,make('p','help','官网登录暂时无法使用，请稍后重试。'),button('重试加载官网登录',()=>{if(!data)renderLogin()},'primary'));p.before(errorPanel);p.remove();}
   });
@@ -437,13 +474,13 @@ async function loadDashboard(target=current,options={},valid=()=>true){
   show(target,null,options);return true;
 }
 function usableReviewToken(value){try{const part=value?.split('.')[1];const claims=JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/')));return Number.isFinite(claims.exp)&&claims.exp>Date.now()/1000+5?value:null;}catch{return null;}}
-function show(which,reviewToken=null,options={}){releaseReview();detailEpoch++;current=which;notify('');closeSidebarDrawer();updateChrome();view.replaceChildren();if(which==='home')home();else if(which==='notifications')notificationPage();else if(which==='matches')matchesPage();else if(which==='documents')documentsPage();else if(which==='operations')operationsPage();else if(which==='adjudications')adjudicationsPage();else if(which==='staff-cases')staffCasesPage();else if(which==='recruitment'&&data.recruitmentProfilesEnabled&&['chair','admin'].includes(data.user.role))recruitmentPage();else if(which==='participation'&&data.participationEnabled&&['chair','admin'].includes(data.user.role))participationPage();else if(which==='google-link-review'&&data.googleLinkReviewEnabled&&data.user.role==='chair')googleLinkReviewPage();else if(which==='people'&&data.user.role==='chair')peoplePage();else if(which==='account-closure'&&data.user.role==='chair'&&data.accountClosureEnabled)accountClosurePage();else if(which==='reviews'&&['chair','admin'].includes(data.user.role)&&window.pkcEligibilityReview){const epoch=detailEpoch,person=data.user.id,activeRole=data.user.role;reviewCleanup=window.pkcEligibilityReview({view,make,notify,user:data.user,token:()=>usableReviewToken(reviewToken?.accessToken||mainAccessToken),proofExpiresAt:reviewToken?.expiresAt||null,renewProof:silentEnabled()?currentMainProof:null,canProof:data.mainLinked&&data.reviewProofEnabled,api,onProof:proof=>{if(silentEnabled()){mainAccessToken=proof.accessToken;renewProofUntil=proof.expiresAt;}if(current==='reviews'&&detailEpoch===epoch&&data?.user?.id===person&&data.user.role===activeRole)show('reviews',proof);},onExpire:()=>{if(current==='reviews'&&detailEpoch===epoch){show('reviews');notify('官网身份续验已过期，请重新核对。',true);}}});}else if(which==='roster'&&canManageRoster(data.user.role)&&window.pkcRosterAdmin){reviewCleanup=window.pkcRosterAdmin({view,make,showError});}else if(which==='season-lifecycle'&&canManageLifecycle(data.user.role)&&window.pkcLifecycleAdmin){reviewCleanup=window.pkcLifecycleAdmin({view,make,show,showError});}else if(which==='official-results'&&canManageOfficialResults(data.user.role)){const section=document.createElement('div');view.append(section);window.pkcOfficialResultsAdmin({view:section,api,notify,showError,reload:()=>show('official-results'),openMatchDraft:draft=>{show('matches');matchEditor(null,draft)}});}else if(which==='predictions'&&canManagePredictions(data.user.role))window.pkcPredictionAdmin({view,api,make,title,panel,empty,badge,stamp,field,checkbox,formButtons,get,button,notify,showError});else if(which==='points-shop'&&canManagePointsShop(data.user.role))window.pkcPointsShopAdmin({view,make,title,panel,empty,badge,stamp,field,checkbox,formButtons,get,button,notify,showError});else if(which.startsWith('event-')){const section=document.createElement('div');view.append(section);window.pkcEvent({view:section,mode:which.slice(6),role:data.user.role,api,focusMatchId:options.matchId,show:(target,nextOptions={})=>which==='event-release'?loadDashboard(target,nextOptions,()=>section.isConnected):show(target,null,nextOptions),notify,showError,openMatchDraft:draft=>{show('matches');matchEditor(null,draft)}});}view.querySelector('h1')?.setAttribute('tabindex','-1');view.querySelector('h1')?.focus({preventScroll:true});}
+function show(which,reviewToken=null,options={}){releaseReview();detailEpoch++;current=which;notify('');closeSidebarDrawer();updateChrome();view.replaceChildren();if(which==='home')home();else if(which==='notifications')notificationPage();else if(which==='matches')matchesPage();else if(which==='documents')documentsPage();else if(which==='operations')operationsPage();else if(which==='adjudications')adjudicationsPage();else if(which==='staff-cases')staffCasesPage();else if(which==='recruitment'&&data.recruitmentProfilesEnabled&&['chair','admin'].includes(data.user.role))recruitmentPage();else if(which==='participation'&&data.participationEnabled&&['chair','admin'].includes(data.user.role))participationPage();else if(which==='google-link-review'&&data.googleLinkReviewEnabled&&data.user.role==='chair')googleLinkReviewPage();else if(which==='people'&&data.user.role==='chair')peoplePage();else if(which==='account-closure'&&data.user.role==='chair'&&data.accountClosureEnabled)accountClosurePage();else if(which==='reviews'&&['chair','admin'].includes(data.user.role)&&window.pkcEligibilityReview){const epoch=detailEpoch,person=data.user.id,activeRole=data.user.role;reviewCleanup=window.pkcEligibilityReview({view,make,notify,user:data.user,token:()=>usableReviewToken(reviewToken?.accessToken||mainAccessToken),proofExpiresAt:reviewToken?.expiresAt||null,renewProof:silentEnabled()?currentMainProof:null,canProof:data.mainLinked&&data.reviewProofEnabled,api,onProof:proof=>{if(silentEnabled()){mainAccessToken=proof.accessToken;renewProofUntil=proof.expiresAt;}if(current==='reviews'&&detailEpoch===epoch&&data?.user?.id===person&&data.user.role===activeRole)show('reviews',proof);},onExpire:()=>{if(current==='reviews'&&detailEpoch===epoch){show('reviews');notify('官网身份续验已过期，请重新核对。',true);}}});}else if(which==='roster'&&canManageRoster(data.user.role)&&window.pkcRosterAdmin){reviewCleanup=window.pkcRosterAdmin({view,make,showError});}else if(which==='season-lifecycle'&&canManageLifecycle(data.user.role)&&window.pkcLifecycleAdmin){reviewCleanup=window.pkcLifecycleAdmin({view,make,show,showError});}else if(which==='official-results'&&canManageOfficialResults(data.user.role)&&window.pkcOfficialResultsAdmin){const section=document.createElement('div');view.append(section);window.pkcOfficialResultsAdmin({view:section,api,notify,showError,reload:()=>show('official-results'),openMatchDraft:draft=>{show('matches');matchEditor(null,draft)}});}else if(which==='predictions'&&canManagePredictions(data.user.role)&&window.pkcPredictionAdmin)window.pkcPredictionAdmin({view,api,make,title,panel,empty,badge,stamp,field,checkbox,formButtons,get,button,notify,showError});else if(which==='points-shop'&&canManagePointsShop(data.user.role)&&window.pkcPointsShopAdmin)window.pkcPointsShopAdmin({view,make,title,panel,empty,badge,stamp,field,checkbox,formButtons,get,button,notify,showError});else if(which.startsWith('event-')&&window.pkcEvent){const section=document.createElement('div');view.append(section);window.pkcEvent({view:section,mode:which.slice(6),role:data.user.role,api,focusMatchId:options.matchId,show:(target,nextOptions={})=>which==='event-release'?loadDashboard(target,nextOptions,()=>section.isConnected):show(target,null,nextOptions),notify,showError,openMatchDraft:draft=>{show('matches');matchEditor(null,draft)}});}if(!view.childElementCount){const p=panel(feedbackText('页面暂未能加载','Page could not be loaded'),feedbackText('请重新加载工作台。','Reload the workbench.'));p.append(button(feedbackText('重新加载','Reload'),()=>location.reload(),'primary'));}view.querySelector('h1')?.setAttribute('tabindex','-1');view.querySelector('h1')?.focus({preventScroll:true});}
 document.addEventListener('pkc:language',()=>{const b=nav.querySelector('[data-nav=roster]');if(b&&window.pkcRosterLabel){const label=window.pkcRosterLabel();b.title=label;b.setAttribute('aria-label',label);b.querySelector('.nav-text').textContent=label;}});
 
 async function googleLinkReviewPage(){
  const tr=(zh,en)=>window.pkcLanguage?.get()==='en'?en:zh,epoch=detailEpoch,valid=()=>epoch===detailEpoch&&current==='google-link-review';
  title(tr('人工账号绑定复核','Assisted account linking review'),tr('仅显示待人工核查的申请。没有任何释放、删除或转移账号操作。实际处理必须逐项核查全部历史与各系统记录，并取得该账号本人的另外确认。','Requests awaiting manual review only. No account release, deletion or transfer action exists here. Review every historical record and connected store and obtain separate account-specific consent before taking any action.'));
- const root=panel(tr('待审核申请','Pending review')),status=make('p','help',tr('加载中…','Loading…'));status.setAttribute('role','status');root.append(status);
+ const root=panel(tr('待审核申请','Pending review')),status=make('p','help');status.setAttribute('role','status');root.append(status);const finish=initialLoading(root);
  try{
   const v=await api('/api/google-link/review');if(!valid())return;
   if(!Array.isArray(v?.requests))throw Error('unavailable');status.remove();
@@ -452,14 +489,14 @@ async function googleLinkReviewPage(){
    const card=make('section','panel');append(card,make('h3','',r.request_id),make('p','',tr('等待人工复核 · 尚未绑定','Awaiting staff review · Not linked')),make('p','',tr('申请时间：','Requested: ')+stamp(r.requested_at)),make('p','',tr('确认时间：','Confirmed: ')+stamp(r.confirmed_at)),make('p','',tr('有效期至：','Expires: ')+stamp(r.expires_at)));
    for(const b of r.blockers||[]){const msg={manual_inventory_required:tr('必须人工核对所有历史、积分、订单、权限和跨系统记录。','Manually verify all history, points, orders, authority and connected systems.'),source_changed:tr('Google 新账号状态已变化，不得释放。','The Google account changed; do not release.'),target_changed:tr('原 UID 账号状态已变化，不得释放。','The original UID account changed; do not release.')};card.append(make('p','help',msg[b]||tr('权威状态待核实。','Authority status must be verified.')));}root.append(card);
   }
- }catch(e){if(valid()){if(e.status===401)showError(e);else status.textContent=tr('暂时无法读取人工绑定申请。','Assisted linking review unavailable.');}}
+ }catch(e){if(valid()){if(e.status===401)showError(e);else status.textContent=tr('暂时无法读取人工绑定申请。','Assisted linking review unavailable.');}}finally{finish();}
  if(valid())root.append(button(tr('刷新','Refresh'),()=>show('google-link-review')));
 }
 document.addEventListener('pkc:language',()=>{const b=nav.querySelector('[data-nav=google-link-review]');if(b){const label=window.pkcLanguage?.get()==='en'?'Assisted account linking':'人工账号绑定';b.title=label;b.setAttribute('aria-label',label);b.querySelector('.nav-text').textContent=label;}if(data&&current==='google-link-review')show('google-link-review');});
 async function recruitmentPage(){
  const tr=(zh,en)=>window.pkcLanguage?.get()==='en'?en:zh,epoch=detailEpoch,valid=()=>epoch===detailEpoch&&current==='recruitment';
  title(tr('招募声明','Recruitment profiles'),tr('仅供获授权组委会参考；巅峰赛分数与声明均由申请人填写，不代表组委会核验结论。','For authorized committee review only. Peak score and declaration are self-reported, not verified by the committee.'));
- const root=panel(),status=make('p','help',tr('正在读取…','Loading…'));root.append(status);status.setAttribute('role','status');
+ const root=panel(),status=make('p','help');root.append(status);status.setAttribute('role','status');const finish=initialLoading(root);
  try{
   const v=await api('/api/recruitment/profiles');if(!valid())return;
   if(v.season!=='2027-spring'||!Array.isArray(v.profiles))throw Error('invalid profiles');
@@ -470,7 +507,7 @@ async function recruitmentPage(){
    const row=make('li'),block=make('div');row.append(block);list.append(row);
    block.append(make('strong','',x.alias),make('p','meta',tr('巅峰赛分数：','Peak score: ')+(x.peak_score??tr('未填写','Not provided'))),make('p','',x.declaration||tr('未填写声明','No declaration')));
   }
- }catch(e){if(valid()){if(e.status===401)showError(e);else status.textContent=tr('暂时无法读取招募声明。','Recruitment profiles are unavailable.');}}
+ }catch(e){if(valid()){if(e.status===401)showError(e);else status.textContent=tr('暂时无法读取招募声明。','Recruitment profiles are unavailable.');}}finally{finish();}
  if(valid())root.append(button(tr('刷新','Refresh'),()=>show('recruitment')));
 }
 document.addEventListener('pkc:language',()=>{const b=nav.querySelector('[data-nav=recruitment]');if(b){const label=window.pkcLanguage?.get()==='en'?'Recruitment profiles':'招募声明';b.title=label;b.setAttribute('aria-label',label);b.querySelector('.nav-text').textContent=label;}if(data&&current==='recruitment')show('recruitment');});
@@ -478,7 +515,7 @@ async function participationPage(){
  const role=data.user.role,epoch=detailEpoch,valid=()=>current==='participation'&&epoch===detailEpoch,chair=role==='chair';
  const tr=(zh,en)=>window.pkcLanguage?.get()==='en'?en:zh;
  title(tr('退赛与资格取消','Participation decisions'),tr('只登记已正式作出的决定；不自动判罚、修改历史场次、赛果或积分。','Record formally decided participation changes only. No automatic penalties or changes to fixtures, results or points.'));
- const root=panel(),state=make('p','help',tr('正在读取…','Loading…'));state.setAttribute('role','status');root.append(state);
+ const root=panel(),state=make('p','help');state.setAttribute('role','status');root.append(state);const finish=initialLoading(root);
  async function call(body){
   if(!valid())return;
   try{const r=await api('/api/participation',body);if(valid()){await loadDashboard('participation');notify(r.state==='pending'?tr('本地已冻结，主站确认待重试。不得恢复参赛权限。','Locally frozen; main-site confirmation is pending. Do not restore access.'):tr('办理记录已保存。','Decision record saved.'));}}
@@ -541,7 +578,7 @@ async function participationPage(){
    const b=panel(tr('受影响场次（人工处理）','Affected fixtures (manual review)'));
    for(const m of v.affected)b.append(make('p','',m.code+' · '+stamp(m.scheduled_at)+' · '+(m.disposition==='manual_future_review'?tr('未来场次待人工撤回或处理','Future: review withdrawal or disposition'):tr('可能已开始或已有记录，仅人工核对','Started or recorded; manual review only'))));
   }
- }catch(e){if(valid()){state.textContent=tr('暂时无法核实决定记录，请重试。','Decision records are unavailable; retry.');if(e.status===401)showError(e);else root.append(button(tr('重新读取','Reload'),()=>show('participation')));}}
+ }catch(e){if(valid()){state.textContent=tr('暂时无法核实决定记录，请重试。','Decision records are unavailable; retry.');if(e.status===401)showError(e);else root.append(button(tr('重新读取','Reload'),()=>show('participation')));}}finally{finish();}
 }
 document.addEventListener('pkc:language',()=>{const b=nav.querySelector('[data-nav=participation]');if(b){const label=window.pkcLanguage?.get()==='en'?'Participation decisions':'退赛与资格取消';b.title=label;b.setAttribute('aria-label',label);b.querySelector('.nav-text').textContent=label;}});
 const NOTICE_LABELS={
@@ -554,10 +591,11 @@ async function notificationPage(){
  const n=detailEpoch,actor=data.user.id,role=data.user.role,valid=()=>current==='notifications'&&n===detailEpoch&&data?.user?.id===actor&&data.user.role===role;
  title(tr('通知与待办','Notifications & tasks'),tr('只显示当前身份有权查看的项目。','Only items accessible to your current identity.'));
  const box=panel('',tr('站内已阅不构成正式送达、知悉回执、批准或事项完成；请在来源页面办理。','Read status is not formal delivery, acknowledgement, approval or completion; complete actions on their source pages.'));
- const state=make('p','help',tr('正在读取…','Loading…'));state.setAttribute('role','status');box.append(state);
+ const state=make('p','help');state.setAttribute('role','status');box.append(state);const finish=initialLoading(box);
  let payload;
  try{payload=await api('/api/notifications');}
  catch(e){if(!valid())return;if(e.status===401){showError(e);return;}state.textContent=e.status===404?tr('通知中心尚未启用。','Notification centre is not enabled yet.'):tr('暂时无法读取通知，请重试。','Notifications unavailable. Please retry.');box.append(button(tr('刷新','Refresh'),()=>show('notifications')));return;}
+ finally{finish();}
  if(!valid())return;
  const items=list(payload.items).filter(x=>NOTICE_LABELS[x.kind]);
  const noticeLabel=x=>x.kind==='availability'&&!playerRole(role)?tr('单场比赛约时收集中','Match availability poll collecting responses'):tr(...NOTICE_LABELS[x.kind]);
@@ -750,9 +788,8 @@ async function refreshDetail(reopen){
  data=next;if(next.user.role!==role||next.user.active_identity!==identity){show('home');return;}updateChrome();await reopen();
 }
 async function openDocument(docId){
-  const epoch=++detailEpoch;notify('正在加载文书…',false,'pending');
-  let result;try{result=await api('/api/document?id='+encodeURIComponent(docId));}catch(error){if(epoch===detailEpoch)throw error;return;}if(epoch!==detailEpoch)return;
-  notify('');renderDocument(result);
+  const epoch=++detailEpoch,finish=startDetail('正在读取文书…','Loading document…');
+  try{const result=await api('/api/document?id='+encodeURIComponent(docId));if(epoch!==detailEpoch)return;renderDocument(result);}catch(error){if(epoch===detailEpoch)failedDetail(error,'documents',()=>openDocument(docId));}finally{finish();}
 }
 function renderDocument(result){
   const d=result.document;if(!d)throw new Error('未找到文书。');view.replaceChildren();
@@ -789,7 +826,7 @@ function operationsPage(){
   const p=panel('关联比赛','只有在本场获授权的人员才可以办理相应事项。');const ms=scopedOpMatches();if(!ms.length){empty(p,'暂无可办理或查看的已发布场次。');return;}const ul=make('ul','list');p.append(ul);
   for(const m of ms){const li=make('li'),info=make('div');append(info,make('h3','',matchLabel(m)),make('span','meta',[m.code,'BO'+m.best_of,stamp(m.scheduled_at)].join(' · ')));append(li,info,button('查看本场记录',()=>openOperations(m.id)));ul.append(li)}
 }
-async function openOperations(matchId){const epoch=++detailEpoch;notify('正在加载本场记录…',false,'pending');let result;try{result=await api('/api/operations?match_id='+encodeURIComponent(matchId));}catch(error){if(epoch===detailEpoch)throw error;return;}if(epoch!==detailEpoch)return;notify('');renderOperations(matchId,result);}
+async function openOperations(matchId){const epoch=++detailEpoch,finish=startDetail('正在读取本场记录…','Loading match records…');try{const result=await api('/api/operations?match_id='+encodeURIComponent(matchId));if(epoch===detailEpoch)renderOperations(matchId,result);}catch(error){if(epoch===detailEpoch)failedDetail(error,'operations',()=>openOperations(matchId));}finally{finish();}}
 function opRoster(op,side){return list(op?.roster?.[side]);}
 function findRoster(op,pid){return [...opRoster(op,'a'),...opRoster(op,'b')].find(x=>x.id===pid)?.alias||'已登记选手'}
 function renderOperations(matchId,result){
@@ -930,8 +967,8 @@ function adjudicationsPage(){
   const ul=make('ul','list');p.append(ul);for(const m of ms){const li=make('li'),inf=make('div');append(inf,make('h3','',matchLabel(m)),make('span','meta',[m.code,m.stage,stamp(m.scheduled_at)].filter(Boolean).join(' · ')));append(li,inf,button('查看裁决准备',()=>openAdjudications(m.id)));ul.append(li);}
 }
 async function openAdjudications(matchId){
-  const epoch=++detailEpoch;notify('正在加载本场裁决准备记录…',false,'pending');
-  let result;try{result=await api('/api/adjudications?match_id='+encodeURIComponent(matchId));}catch(error){if(epoch===detailEpoch)throw error;return;}if(epoch!==detailEpoch)return;notify('');renderAdjudications(matchId,result);
+  const epoch=++detailEpoch,finish=startDetail('正在读取本场裁决准备记录…','Loading adjudication records…');
+  try{const result=await api('/api/adjudications?match_id='+encodeURIComponent(matchId));if(epoch===detailEpoch)renderAdjudications(matchId,result);}catch(error){if(epoch===detailEpoch)failedDetail(error,'adjudications',()=>openAdjudications(matchId));}finally{finish();}
 }
 function renderAdjudications(matchId,result){
   const m=matchBy(matchId),enabled=phase2Enabled('adjudicationEnabled')&&result.enabled===true;
@@ -1001,7 +1038,7 @@ function staffCasesPage(){
   for(const m of ms){const li=make('li');append(li,make('strong','',matchLabel(m)),button('查看授权报告',()=>openStaffCases(m.id,false)));ul.append(li);}
 }
 async function openStaffCases(matchId,reportOnly=false){
-  const epoch=++detailEpoch;notify('正在加载报告入口…');let result;try{result=await api('/api/staff-cases?match_id='+encodeURIComponent(matchId));}catch(error){if(epoch===detailEpoch)throw error;return;}if(epoch!==detailEpoch)return;notify('');renderStaffCases(matchId,result,reportOnly);
+  const epoch=++detailEpoch,finish=startDetail('正在读取报告入口…','Loading report…');try{const result=await api('/api/staff-cases?match_id='+encodeURIComponent(matchId));if(epoch===detailEpoch)renderStaffCases(matchId,result,reportOnly);}catch(error){if(epoch===detailEpoch)failedDetail(error,reportOnly?'matches':'staff-cases',()=>openStaffCases(matchId,reportOnly));}finally{finish();}
 }
 function renderStaffCases(matchId,result,reportOnly){
   const isParticipant=['captain','member'].includes(data.user.role);reportOnly=reportOnly||isParticipant;
@@ -1045,7 +1082,7 @@ setInterval(()=>{if(!document.hidden)void monitorSession();},4*60*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void monitorSession();});
 (async function start(){
   const target=new URL(location.href).searchParams.get('view');
-  try{await loadDashboard(['home','matches','documents','notifications'].includes(target)?target:'home')}catch(e){if(e.status===401){renderLogin();return}view.replaceChildren();const p=panel('暂时无法连接工作台','登录状态暂未能核实，请稍后重试，不需要再次输入密码。');p.append(button('重新连接',async()=>{try{await loadDashboard(target||'home')}catch(error){if(error?.status===401)renderLogin();else notify(error?.message||'暂时无法连接。',true);}}));notify('暂时无法读取工作台，请重试。',true)}
+  try{await loadDashboard(['home','matches','documents','notifications'].includes(target)?target:'home')}catch(e){if(e.status===401){renderLogin();return}view.replaceChildren();const p=panel('暂时无法连接工作台','登录状态暂未能核实，请稍后重试，不需要再次输入密码。');const reconnect=button('重新连接',async()=>{if(reconnect.disabled)return;reconnect.disabled=true;const finish=initialLoading(p,'正在核对登录状态…','Checking sign-in status…');try{await loadDashboard(target||'home')}catch(error){if(error?.status===401)renderLogin();else notify(error?.message||'暂时无法连接。',true);}finally{finish();reconnect.disabled=false;}});p.append(reconnect);notify('暂时无法读取工作台，请重试。',true)}
 })();
 
 async function accountClosurePage(){
@@ -1053,6 +1090,6 @@ async function accountClosurePage(){
  const content=make('div');container.append(content);const refresh=make('button','','刷新申请');container.append(refresh);let busy=false;
  const labels={pending:'待审核',reserved:'审核保留 · 尚未隔离',release_pending:'尚未隔离 · 撤销回执待核实',fenced:'工作台已隔离 · HKUL 待核实',quarantined:'已隔离 · 待官方账号处理',auth_verified:'登录凭据已处理 · 等待期限和资料清理核实',completed:'已完成'};
  const block={application_active:'参赛申请尚未撤回',team_active:'赛事队伍仍有义务',join_request_pending:'组队申请待处理',reviewer_grant:'仍有资格审核权限',points_balance:'积分仍有余额',order_pending:'订单尚待领取',authority_unavailable:'权威暂不可用',staff_grant:'管理或证件审核权限仍存在',card_evidence:'证件原件尚未清理',documents_pending:'文书尚未送达',receipts_pending:'文书待回执',cases_pending:'裁决待完成',staff_cases_pending:'内部案件待完成',crew_pending:'未来赛事工作人员安排',votes_unsettled:'竞猜尚未结算',awards_pending:'竞猜积分待入账'};
- async function load(){if(busy||!container.isConnected)return;busy=true;refresh.disabled=true;content.replaceChildren(make('p','help','正在读取申请…'));try{const r=await api('/api/account-closure');if(!container.isConnected)return;content.replaceChildren();if(!r.execution_enabled)content.append(make('p','help','当前仅开放申请审查，暂停隔离与实际注销。'));if(!r.requests.length)content.append(make('p','help','暂无注销申请。'));for(const x of r.requests){const item=make('article','review-case');item.append(make('h3','','申请 '+x.request_id),make('p','help',labels[x.state]||'待核实'),make('p','help','提交时间：'+x.requested_at));if(x.blockers.length)item.append(make('p','help','暂不能办理：'+x.blockers.map(k=>block[k]||'待人工核对').join('、')));if(r.execution_enabled&&['reserved','release_pending'].includes(x.state)){const release=make('button','','撤销尚未隔离的申请');item.append(release);release.addEventListener('click',async()=>{if(!confirm('确认终止此前保留（尚未隔离）的注销申请？不会删除或恢复任何账户数据。'))return;release.disabled=true;try{await api('/api/account-closure',{action:'release',request_id:x.request_id,confirmed:true});await load();}catch(e){showError(e);release.disabled=false;}});}if(r.execution_enabled&&x.state!=='completed'&&x.state!=='release_pending'&&!x.blockers.length){const action=['pending','reserved','fenced'].includes(x.state)?'quarantine':'verify',b=make('button','',action==='quarantine'?'批准并隔离（不可自动解冻）':'核验官方办理回执');item.append(b);b.addEventListener('click',async()=>{if(!confirm(action==='quarantine'?'确认本人申请仍有效、无利益冲突、无未处理赛事或财务义务，并批准隔离？此操作不是实际注销。':'确认重新查询官方 Auth 及资料清理证据？没有证据不会标记完成。'))return;b.disabled=true;try{await api('/api/account-closure',{action,request_id:x.request_id,confirmed:true});await load();}catch(e){showError(e);b.disabled=false;}});}content.append(item);}}catch(e){content.replaceChildren(make('p','help',e.message||'申请状态暂不可用。'));}finally{busy=false;refresh.disabled=false;}}
+ async function load(){if(busy||!container.isConnected)return;busy=true;refresh.disabled=true;content.replaceChildren();const finish=initialLoading(content,'正在读取申请…','Loading requests…');try{const r=await api('/api/account-closure');if(!container.isConnected)return;content.replaceChildren();if(!r.execution_enabled)content.append(make('p','help','当前仅开放申请审查，暂停隔离与实际注销。'));if(!r.requests.length)content.append(make('p','help','暂无注销申请。'));for(const x of r.requests){const item=make('article','review-case');item.append(make('h3','','申请 '+x.request_id),make('p','help',labels[x.state]||'待核实'),make('p','help','提交时间：'+x.requested_at));if(x.blockers.length)item.append(make('p','help','暂不能办理：'+x.blockers.map(k=>block[k]||'待人工核对').join('、')));if(r.execution_enabled&&['reserved','release_pending'].includes(x.state)){const release=make('button','','撤销尚未隔离的申请');item.append(release);release.addEventListener('click',async()=>{if(!confirm('确认终止此前保留（尚未隔离）的注销申请？不会删除或恢复任何账户数据。'))return;release.disabled=true;try{await api('/api/account-closure',{action:'release',request_id:x.request_id,confirmed:true});await load();}catch(e){showError(e);release.disabled=false;}});}if(r.execution_enabled&&x.state!=='completed'&&x.state!=='release_pending'&&!x.blockers.length){const action=['pending','reserved','fenced'].includes(x.state)?'quarantine':'verify',b=make('button','',action==='quarantine'?'批准并隔离（不可自动解冻）':'核验官方办理回执');item.append(b);b.addEventListener('click',async()=>{if(!confirm(action==='quarantine'?'确认本人申请仍有效、无利益冲突、无未处理赛事或财务义务，并批准隔离？此操作不是实际注销。':'确认重新查询官方 Auth 及资料清理证据？没有证据不会标记完成。'))return;b.disabled=true;try{await api('/api/account-closure',{action,request_id:x.request_id,confirmed:true});await load();}catch(e){showError(e);b.disabled=false;}});}content.append(item);}}catch(e){content.replaceChildren(make('p','help',e.message||'申请状态暂不可用。'));}finally{finish();busy=false;refresh.disabled=false;}}
  refresh.addEventListener('click',load);await load();
 }

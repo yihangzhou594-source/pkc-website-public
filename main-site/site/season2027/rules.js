@@ -1,4 +1,5 @@
-const reference=await import('./rules-en.js').then(module=>module.default).catch(()=>[]);
+// Initialise the original document immediately; the specialist reference is a separate read.
+const root=document.documentElement;
 
 const directory=document.querySelector('#rules-directory');
 const article=document.querySelector('#rules-body');
@@ -15,16 +16,18 @@ if(directory&&article&&index&&input&&results&&status){
  const segments=[...article.querySelectorAll('h2,h3,p,th,td')];
  // No partial or stale translation: only translate the exact Chinese source
  // in the reviewed reference. A later season must supply its own text map.
- const complete=segments.length===reference.length&&segments.every((el,i)=>{
-  const row=reference[i];
-  return row&&row[0]===el.tagName.toLowerCase()&&row[1]===el.id&&row[2]===el.textContent&&typeof row[3]==='string'&&row[3].trim();
+ const sources=segments.map(el=>[el.tagName.toLowerCase(),el.id,el.textContent]);
+ let reference=[],complete=false,referenceState='pending';
+ const matchesReference=rows=>Array.isArray(rows)&&sources.length===rows.length&&sources.every(([tag,id,source],i)=>{
+  const row=rows[i];
+  return row&&row[0]===tag&&row[1]===id&&row[2]===source&&typeof row[3]==='string'&&row[3].trim();
  });
  const original=segments.map(el=>[...el.childNodes]);
  const linkOriginal=new Map([...links].map(([id,el])=>[id,el.textContent]));
  const title=document.title;
  const description=document.querySelector('meta[name="description"]');
  const descZh=description?.content;
- let lang='zh',applied=false;
+ let lang='zh',applied=false,renderedLang=null,pendingPosition=null;
  const t=(zh,en)=>lang==='en'?en:zh;
  const text=(selector,zh,en)=>{const node=document.querySelector(selector);if(node)node.textContent=t(zh,en);};
  const label=(selector,attribute,zh,en)=>{const node=document.querySelector(selector);if(node)node.setAttribute(attribute,t(zh,en));};
@@ -89,19 +92,40 @@ if(directory&&article&&index&&input&&results&&status){
   text('.rules-top a','返回顶部 ↑','Back to top ↑');
   text('footer.wrap','香港大学王者荣耀社 · 薄扶林王者杯组委会','Honor of Kings Society, HKU · Pokfulam King’s Cup Organising Committee');
  }
- function apply(next){
-  if(applied&&next===lang)return;
-  const first=!applied;
+ const visual=document.querySelector('.rules-loading-visual');
+ const loadingStatus=document.querySelector('.rules-loading-status');
+ const linkToLanguage=(selector,next)=>{const link=document.querySelector(selector);if(link){const url=new URL(location.href);url.searchParams.set('lang',next);link.href=url.href;}};
+ linkToLanguage('[data-rules-retry]','en');linkToLanguage('[data-rules-original]','zh');
+ document.querySelector('[data-rules-retry]')?.addEventListener('click',event=>{if(event.currentTarget.href===location.href){event.preventDefault();location.reload();}});
+ function loading(state){
+  if(state){root.dataset.rulesLoading=state;visual?.setAttribute('aria-busy',String(state==='pending'));}
+  else{delete root.dataset.rulesLoading;visual?.setAttribute('aria-busy','false');}
+  if(loadingStatus)loadingStatus.textContent=state==='pending'?'Loading the English reference translation…':'';
+ }
+ function readerPosition(){
   let position=null;
-  // Keep the reader at the same provision when English text changes height.
-  if(!first&&scrollY>0){
+  if(applied&&scrollY>0&&!root.hasAttribute('data-rules-loading')){
    for(const anchor of anchors){const y=anchor.getBoundingClientRect().top;if(y>110)break;position={anchor,y};}
   }
-  lang=next==='en'?'en':'zh';applied=true;
+  return position;
+ }
+ function apply(next){
+  next=next==='en'?'en':'zh';
+  if(next==='en'&&!complete){
+   pendingPosition=pendingPosition||readerPosition();
+   lang=next;translateChrome();note.hidden=true;loading(referenceState);
+   return;
+  }
+  if(applied&&next===renderedLang&&!root.hasAttribute('data-rules-loading'))return;
+  const first=!applied;
+  // Keep the reader at the same provision when English text changes height,
+  // including a language switch made before the reference was available.
+  const position=pendingPosition||readerPosition();pendingPosition=null;
+  lang=next;applied=true;renderedLang=next;
   translateChrome();
-  const english=lang==='en'&&complete;
+  const english=lang==='en';
   note.hidden=lang!=='en';
-  note.textContent=complete?'English reference translation only. The original Chinese rules and amendment notice remain authoritative. The Organising Committee has approved this Spring 2027 revision. Its effective time is the time specified in the official notice. The PDF links open the original Chinese documents.':'English reference translation is unavailable for this revision. The original Chinese document is shown unchanged; please consult the official Chinese PDF.';
+
   article.lang=english?'en':'zh-HK';
   for(const [i,el] of segments.entries()){
    if(!english){if(el.childNodes.length!==original[i].length||[...el.childNodes].some((child,j)=>child!==original[i][j]))el.replaceChildren(...original[i]);continue;}
@@ -119,7 +143,7 @@ if(directory&&article&&index&&input&&results&&status){
    const target=document.getElementById(id);
    link.textContent=english&&target?target.textContent:linkOriginal.get(id);
   }
-  search();highlight();
+  loading(null);search();highlight();
   if(position)scrollBy(0,position.anchor.getBoundingClientRect().top-position.y);
   else if(first&&location.hash){
    let id=location.hash.slice(1);try{id=decodeURIComponent(id);}catch{/* malformed fragment */}const target=document.getElementById(id);
@@ -146,5 +170,17 @@ if(directory&&article&&index&&input&&results&&status){
  addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(highlight);}},{passive:true});
  addEventListener('hashchange',()=>requestAnimationFrame(highlight));
  document.addEventListener('pkc:language',event=>apply(event.detail.language));
- apply(language?.get()||(/^en/i.test(document.documentElement.lang)?'en':'zh'));
+ const selected=()=>language?.get()||(/^en/i.test(root.lang)?'en':'zh');
+ apply(selected());
+ root.dataset.rulesModuleStarted='';
+ // A failed/mismatched reference is never silently replaced by Chinese in an
+ // English-selected view. Reload is explicit; it preserves language and clause.
+ let deadline;
+ const timeout=new Promise(resolve=>{deadline=setTimeout(()=>resolve(null),10000);});
+ Promise.race([import('./rules-en.js').then(module=>module.default).catch(()=>null),timeout]).then(rows=>{
+  clearTimeout(deadline);
+  complete=matchesReference(rows);reference=complete?rows:[];referenceState=complete?'ready':'error';
+  if(selected()==='en')apply('en');
+  else if(complete)search();
+ });
 }

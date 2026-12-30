@@ -113,12 +113,13 @@
     const hkProblem = (message, status, code) => Object.assign(new Error(message), {status, code});
     async function hkRpc(name, args) {
       await ensureAccess();
-      let response;
+      const deadline=name==='pkc_spring_review_queue_v2'?window.pkcReadDeadline?.(15000,proofAbort.signal):null;
+      try{let response;
       try {
         response = await fetch(config.url + '/rest/v1/rpc/' + name, {
           method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
           headers:{apikey:config.publicKey, Authorization:'Bearer ' + access, 'Content-Type':'application/json'},
-          body:JSON.stringify(args || {})
+          body:JSON.stringify(args || {}),signal:deadline?.signal
         });
       } catch { throw hkProblem('暂时无法连接官网账号服务，请稍后重试。', 503); }
       let body = null; try { body = await response.json(); } catch {}
@@ -131,6 +132,7 @@
         throw hkProblem(decideErrors[code] || '主站暂时无法处理此请求，请稍后重试。', response.status, code);
       }
       return body;
+      }finally{deadline?.done();}
     }
     async function cardProblem(response) {
       let body = null; try { body = await response.json(); } catch {}
@@ -145,16 +147,18 @@
     }
     async function cardJson(action, payload, signal) {
       await ensureAccess();
-      let response;
+      const deadline=!signal&&['queue','operators'].includes(action)?window.pkcReadDeadline?.(15000,proofAbort.signal):null;
+      try{let response;
       try {
         response = await fetch('/api/cards/' + action, {
           method:'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
           headers:{'Content-Type':'application/json', Authorization:'Bearer ' + access},
-          body:JSON.stringify(payload || {}),signal
+          body:JSON.stringify(payload || {}),signal:deadline?.signal||signal
         });
       } catch { throw new Error('暂时无法连接工作台，请稍后重试。'); }
       if (!response.ok) throw await cardProblem(response);
       const result=await response.json();checkExpiry();return result;
+      }finally{deadline?.done();}
     }
     async function readCard(caseId, signal) {
       await ensureAccess();
@@ -191,9 +195,9 @@
     let reviewLoading=false,reviewLoaded=false,reviewMutating=false,reviewRows=new Map(),reviewOrder='',reviewGeneration=0;
     async function loadReview(message) {
       if(disposed||reviewLoading)return;
-      const generation=reviewGeneration;
+      const generation=reviewGeneration,finish=!reviewList.childElementCount?(window.pkcInitialLoading?.(reviewPanel,'正在读取预注册队列…','Loading application queue…')||(()=>{})):(()=>{});
       reviewLoading=true;refreshReview.disabled=true;reviewList.inert=true;reviewList.setAttribute('aria-busy','true');
-      setReviewStatus(message||'正在读取预注册队列…');
+      setReviewStatus(message||(reviewList.childElementCount?'正在读取预注册队列…':''));
       try {
         const items = await hkRpc('pkc_spring_review_queue_v2', {});
         if (disposed||!reviewPanel.isConnected||generation!==reviewGeneration) return;
@@ -210,7 +214,7 @@
         reviewList.replaceChildren();reviewRows.clear();reviewOrder='';reviewLoaded=false;
         setReviewStatus(error?.message || '暂时无法读取预注册队列。', true);
       } finally {
-        reviewLoading=false;
+        finish();reviewLoading=false;
         if(!disposed){
           const stale=generation!==reviewGeneration;reviewList.inert=stale;reviewList.setAttribute('aria-busy','false');refreshReview.disabled=reviewMutating;
           // A pre-write read may finish after the disclosure is reopened. Its
@@ -296,9 +300,9 @@
       }else if(unified&&independentDisclosure){independentDisclosure.querySelector('summary').textContent=scoped?'历史待复核（特殊情况）':'其他独立资格审核';}else if(!unified&&independentDisclosure){view.append(reviewPanel);independentDisclosure.remove();independentDisclosure=null;}
     };
     async function loadCards(message, page=cardPage) {
-      if(disposed||cardLoading)return;const requestEpoch=++cardEpoch;clearPreviews();cardLoading=true;
+      if(disposed||cardLoading)return;const requestEpoch=++cardEpoch,finish=!cardList.childElementCount?(window.pkcInitialLoading?.(cardPanel,'正在读取证件队列…','Loading identity verification queue…')||(()=>{})):(()=>{});clearPreviews();cardLoading=true;
       refreshCards.disabled=true;prev.disabled=next.disabled=true;cardList.inert=true;cardList.setAttribute('aria-busy','true');
-      setCardStatus(message||'正在读取证件队列…');
+      setCardStatus(message||(cardList.childElementCount?'正在读取证件队列…':''));
       try {
         const result = await cardJson('queue', {page});
         if (disposed || requestEpoch!==cardEpoch || !cardPanel.isConnected) return;
@@ -328,7 +332,7 @@
         cardList.replaceChildren();cardRows.clear();cardOrder='';cardArchive=null;
         setCardStatus(error?.message || '暂时无法读取证件队列。', true);
         if(!independentDisclosure&&!reviewLoaded&&!reviewLoading)void loadReview();
-      } finally {cardLoading=false;if(!disposed&&requestEpoch===cardEpoch){cardList.inert=false;cardList.setAttribute('aria-busy','false');refreshCards.disabled=cardMutating;}}
+      } finally {finish();cardLoading=false;if(!disposed&&requestEpoch===cardEpoch){cardList.inert=false;cardList.setAttribute('aria-busy','false');refreshCards.disabled=cardMutating;}}
     }
     function workflowMessage(r,scoped=false){
       if(r?.state==='finalized')return '资格核验已完成：'+(r.result==='approved'?'批准':'退回')+'。';
@@ -455,10 +459,10 @@
     if(user.role==='chair'){
       const panel=section('证件核验员权限','主席负责授予和撤销管理员核验权限。仅获授权的核验人员可查阅证件，且不得审核本人。');
       const refresh=make('button','','刷新核验员');refresh.type='button';const state=make('p','help');state.setAttribute('role','status');
-      const list=make('ul','list');panel.append(refresh,state,list);let busy=false;
+      const list=make('ul','list');panel.append(refresh,state,list);let busy=false,firstLoad=true;
       loadOperators=async(message='')=>{
         if(disposed)return;
-        refresh.disabled=true;list.replaceChildren();state.textContent=message||'正在读取核验员…';
+        refresh.disabled=true;list.replaceChildren();const finish=firstLoad?window.pkcInitialLoading?.(panel,'正在读取核验员…','Loading verifier privileges…'):null;firstLoad=false;state.textContent=message||(finish?'':'正在读取核验员…');
         try{
           const result=await cardJson('operators',{});
           if(disposed||!panel.isConnected)return;
@@ -480,13 +484,14 @@
           }
           state.classList.remove('error');
         }catch(error){if(!disposed){state.textContent=error?.message||'暂时无法读取核验员。';state.classList.add('error');}}
-        finally{if(!disposed)refresh.disabled=false;}
+        finally{finish?.();if(!disposed)refresh.disabled=false;}
       };
       refresh.addEventListener('click',()=>loadOperators());
     }
     (async () => {
-      try { config = await (await fetch('/api/auth/main/config', {credentials:'same-origin', cache:'no-store', headers:{Accept:'application/json'}})).json(); }
-      catch { config = null; }
+      const finish=window.pkcInitialLoading?.(view,'正在读取审核配置…','Loading review configuration…')||(()=>{}),deadline=window.pkcReadDeadline?.(15000,proofAbort.signal);
+      try { config = await (await fetch('/api/auth/main/config', {credentials:'same-origin', cache:'no-store', headers:{Accept:'application/json'},signal:deadline?.signal||proofAbort.signal})).json(); }
+      catch { config = null; }finally{deadline?.done();finish();}
       if (!config?.url || !config?.publicKey) {
         setReviewStatus('暂时无法读取官网登录配置，请刷新后重试。', true);
         reviewList.replaceChildren(); refreshReview.disabled = true;

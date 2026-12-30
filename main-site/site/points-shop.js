@@ -18,7 +18,7 @@ let catalog=null,overview=null,activeProduct=null,activeRequestId=null,autoOpenO
 const unresolvedRedemptions=new Map();
 const pendingKey='pkc.shop.pending.v1';
 let privateOwner=null,privateGeneration=0,ownerScope=null,overviewFresh=false;
-let dialogFocusOrigin=null;
+let dialogFocusOrigin=null,shopWindowMode='loading';
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const validQuote=p=>p&&uuid(p.id)&&Number.isSafeInteger(p.version)&&p.version>0&&Number.isSafeInteger(p.points_price)&&p.points_price>0&&p.points_price<=10000000;
 function dropStoredPending(){try{sessionStorage.removeItem(pendingKey);}catch{}}
@@ -242,6 +242,15 @@ function windowText(settings){
   return t('兑换当前开放；结束时间以组委会后台设置为准。','Redemption is open; the closing time is controlled by the Committee.');
 }
 
+// Distinguish an unresolved/failed read from a verified empty or closed shop.
+function paintShopWindow(){
+  const snapshot=overview||catalog;
+  if(!snapshot){el.window.textContent=shopWindowMode==='unavailable'?t('暂时无法核实商城状态，请刷新重试。','Shop status is temporarily unavailable. Refresh to try again.'):t('正在读取商城状态…','Loading shop state…');return;}
+  const state=windowText(snapshot.settings);
+  el.window.textContent=overview&&!overviewFresh?t('上次核对的商城状态：','Last verified shop state: ')+state:state;
+}
+function setShopWindow(mode){shopWindowMode=mode;paintShopWindow();}
+
 function clearPrivate({dropStored=true}={}){
   if(dropStored)dropStoredPending();
   privateGeneration++;privateOwner=null;ownerScope=null;overviewFresh=false;dialogFocusOrigin=null;
@@ -255,38 +264,38 @@ function clearPrivate({dropStored=true}={}){
 }
 function renderGuest(){
   clearPrivate();catalog=null;el.products.replaceChildren();el.guest.hidden=false;
-  el.badge.textContent=t('未登录','Signed out');setStatus(el.status,'');
+  el.badge.textContent=t('未登录','Signed out');el.status.setAttribute('aria-busy','false');setStatus(el.status,'');
 }
 
 async function loadGuestCatalog(){
   const revision=++loadRevision;
-  renderGuest();
+  renderGuest();el.empty.hidden=true;setShopWindow('loading');el.catalogStatus.setAttribute('aria-busy','true');
   setStatus(el.catalogStatus,t('正在读取商城状态…','Loading the Points Shop…'));
   try{
     const next=await rpc('pkc_points_shop_catalog');
     if(revision!==loadRevision)return;
     if(!validCatalog(next))throw Error('invalid_snapshot');
-    catalog=next;
+    catalog=next;setShopWindow('ready');
     setStatus(el.catalogStatus,'');renderState();
   }catch(error){
     if(revision!==loadRevision)return;
-    catalog=null;el.products.replaceChildren();el.empty.hidden=false;
-    el.empty.querySelectorAll('strong')[0].textContent=t('暂时无法读取','Unavailable now');
-    el.empty.querySelectorAll('strong')[1].textContent=t('暂时无法读取','Unavailable now');
+    catalog=null;el.products.replaceChildren();el.empty.hidden=true;setShopWindow('unavailable');
     setStatus(el.catalogStatus,readableError(error),true);
-  }
+  }finally{if(revision===loadRevision)el.catalogStatus.setAttribute('aria-busy','false');}
 }
 
 async function loadOverview(){
   if(!signedIn()){await loadGuestCatalog();return;}
   const revision=++loadRevision,owner=sessionIdentity();
-  if(privateOwner!==owner){clearPrivate({dropStored:privateOwner!==null});privateOwner=owner;catalog=null;el.products.replaceChildren();el.empty.hidden=true;el.window.textContent=t('正在读取商城状态…','Loading shop state…');}
+  if(privateOwner!==owner){clearPrivate({dropStored:privateOwner!==null});privateOwner=owner;catalog=null;el.products.replaceChildren();el.empty.hidden=true;}
   const generation=privateGeneration;
-  overviewFresh=false;el.guest.hidden=true;
+  overviewFresh=false;el.guest.hidden=true;setShopWindow('loading');
   if(overview)renderCatalog();
   el.badge.textContent=overview?t('上次已核对 · 更新中','Last verified · refreshing'):t('正在核对','Checking');
+  el.status.setAttribute('aria-busy',String(!overview));
+  el.catalogStatus.setAttribute('aria-busy',String(!overview));
   setStatus(el.status,t('正在读取积分、商品和订单…','Loading points, items and orders…'));
-  setStatus(el.catalogStatus,'');
+  setStatus(el.catalogStatus,overview?'':t('正在读取商品…','Loading items…'));
   const current=()=>revision===loadRevision&&generation===privateGeneration&&signedIn()&&sessionIdentity()===owner;
   function syncChangedIdentity(){if(revision===loadRevision&&generation===privateGeneration&&sessionIdentity()!==owner)void (signedIn()?loadOverview():loadGuestCatalog());}
   try{
@@ -301,7 +310,7 @@ async function loadOverview(){
       if(order&&validOrder(order,pending)){matched.push(order);unresolvedRedemptions.delete(productId);}
     }
     persistPending();
-    overview=next;overviewOwner=owner;overviewFresh=true;
+    overview=next;overviewOwner=owner;overviewFresh=true;setShopWindow('ready');
     el.guest.hidden=true;el.account.hidden=false;el.ordersSection.hidden=false;el.ledgerSection.hidden=false;
     if(matched.length){autoOpenOrderId=matched[0].id;setStatus(el.status,matched.length===1?confirmedOrderText(matched[0],true):t(`已核对 ${matched.length} 笔未确认兑换，详细状态见本人订单。`,`Reconciled ${matched.length} previous redemption requests. See your orders for their exact states.`),false,'success');}
     else setStatus(el.status,'');
@@ -311,27 +320,27 @@ async function loadOverview(){
     overviewFresh=false;
     if(error?.auth){
       // Keep opaque unresolved identifiers for this same owner, not cached private data. Explicit logout/switch clears them.
-      overview=null;overviewOwner=null;catalog=null;el.products.replaceChildren();el.account.hidden=true;el.ordersSection.hidden=true;el.ledgerSection.hidden=true;el.orders.replaceChildren();el.ledger.replaceChildren();el.balance.textContent='—';el.pending.textContent='—';el.picked.textContent='—';el.guest.hidden=false;
+      overview=null;overviewOwner=null;catalog=null;el.products.replaceChildren();el.account.hidden=true;el.ordersSection.hidden=true;el.ledgerSection.hidden=true;el.orders.replaceChildren();el.ledger.replaceChildren();el.balance.textContent='—';el.pending.textContent='—';el.picked.textContent='—';el.guest.hidden=false;el.empty.hidden=true;
     }else if(overview)renderCatalog();
+    setShopWindow('unavailable');
     el.badge.textContent=overview?t('上次已核对','Last verified'):t('状态未确认','Unconfirmed');
     setStatus(el.status,overview?(error?.message==='invalid_snapshot'?t('商城回复数据异常，当前显示上次已核对的余额、库存和订单。刷新成功前不能新兑换。','Invalid Points Shop response. Showing last verified balance, stock and orders; new redemptions are disabled until refreshed.'):t('更新失败，当前显示上次已核对的余额、库存和订单。刷新成功前不能新兑换。','Refresh failed. Showing last verified balance, stock and orders. New redemptions are disabled until refreshed.')):readableError(error),true);
     renderPendingRecovery();
-  }
+  }finally{if(current()){el.status.setAttribute('aria-busy','false');el.catalogStatus.setAttribute('aria-busy','false');setStatus(el.catalogStatus,'');}}
 }
 
 function renderState(){
   if(overview){
     catalog={settings:overview.settings,products:overview.products};
-    el.window.textContent=windowText(overview.settings);
     el.balance.textContent=String(overview.balance);
     el.pending.textContent=String((overview.orders||[]).filter(order=>order.status==='pending_pickup').length);
     el.picked.textContent=String((overview.orders||[]).filter(order=>order.status==='picked_up').length);
     el.badge.textContent=overviewFresh?(({closed:t('商城关闭','Shop closed'),scheduled:t('尚未开放','Not open yet'),ended:t('本轮已结束','Round ended'),open:t('兑换开放中','Redemption open')})[overview.settings.state]||overview.settings.state):t('上次已核对','Last verified');
     renderCatalog();renderOrders();renderLedger();renderPendingRecovery();
   }else if(catalog){
-    el.window.textContent=windowText(catalog.settings);
     el.badge.textContent=t('未登录','Signed out');renderCatalog();
   }
+  paintShopWindow();
 }
 
 function productWindow(product){
@@ -555,6 +564,8 @@ el.dialog.addEventListener('close',()=>{activeProduct=null;activeRequestId=null;
 el.refresh.addEventListener('click',()=>{setStatus(el.catalogStatus,'');void (signedIn()?loadOverview():loadGuestCatalog());});
 $('shopLangToggle').addEventListener('click',switchLanguage);
 window.addEventListener('storage',event=>{if(event.key===sessionKey||event.key===null)void (signedIn()?loadOverview():loadGuestCatalog());});
-window.addEventListener('pageshow',()=>{if(signedIn()&&(!overview||overviewOwner!==sessionIdentity()))void loadOverview();else if(!signedIn()&&privateOwner)void loadGuestCatalog();});
+// A new document already starts its initial read below. Only a restored
+// BFCache document needs this additional identity/cache recheck.
+window.addEventListener('pageshow',event=>{if(!event.persisted)return;if(signedIn()&&(!overview||overviewOwner!==sessionIdentity()))void loadOverview();else if(!signedIn()&&privateOwner)void loadGuestCatalog();});
 applyLanguage();
 void (signedIn()?loadOverview():loadGuestCatalog());

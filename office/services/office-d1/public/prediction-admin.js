@@ -24,9 +24,10 @@
     });
     page.append(refresh,matches);
 
+    let firstLoad=true;
     async function load(selected) {
       refresh.disabled = true;
-      matches.replaceChildren(make('p','help','正在读取场次…'));
+      matches.replaceChildren();if(!firstLoad)matches.append(make('p','help',L('正在读取场次…','Loading fixtures…')));const finish=firstLoad?(window.pkcInitialLoading?.(matches,'正在读取场次…','Loading fixtures…')||(()=>{})):(()=>{});firstLoad=false;
       try {
         const response = await api(endpoint);
         if (!page.isConnected) return false;
@@ -48,7 +49,7 @@
         }
         return false;
       } finally {
-        refresh.disabled = false;
+        finish();refresh.disabled = false;
       }
     }
 

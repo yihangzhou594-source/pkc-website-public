@@ -55,7 +55,7 @@
   window.pkcPointsShopAdmin=({view,make,title,panel,empty,badge,stamp,field,checkbox,formButtons,get,button,notify,showError})=>{
     title('积分商城管理','管理跨赛季账户积分兑换。竞猜确认入账与商城兑换使用同一积分余额；赛季榜单独立。所有修改、核销、取消和退款均留审计。');
     const top=panel('商城总开关','关闭后立即停止新兑换，但合法用户仍可登录查看自己的历史订单。默认关闭。');
-    const storeState=make('p','help','正在读取商城状态…');
+    const storeState=make('p','help');
     const refresh=button('刷新',()=>load(currentStatus));
     top.append(storeState);
     const settingsHost=make('div');
@@ -105,7 +105,7 @@
     const auditHost=make('div');
     auditPanel.append(auditHost);
 
-    let currentStatus=null,pendingVoucher=null,voucherGeneration=0,loadGeneration=0,loadController=null;
+    let currentStatus=null,pendingVoucher=null,voucherGeneration=0,loadGeneration=0,loadController=null,firstLoad=true;
     const connected=()=>top.isConnected&&verifyPanel.isConnected&&ordersPanel.isConnected;
     const readToken=()=>String(tokenInput.value||'').trim().replace(/\s+/g,'');
     tokenInput.addEventListener('input',()=>invalidateVoucher());
@@ -148,8 +148,9 @@
       if(!ordersOnly){
         invalidateVoucher();
         settingsHost.replaceChildren();productHost.replaceChildren();auditHost.replaceChildren();
-        storeState.textContent='正在读取商城状态…';filter.disabled=true;
+        storeState.textContent=firstLoad?'':'正在读取商城状态…';filter.disabled=true;
       }
+      const finish=firstLoad?(window.pkcInitialLoading?.(settingsHost,'正在读取商城状态…','Loading shop status…')||(()=>{})):(()=>{});firstLoad=false;
       try{
         const result=await shopApi('/api/points-shop/dashboard'+(status?'?status='+encodeURIComponent(status):''),undefined,controller.signal);
         if(!connected()||generation!==loadGeneration)return;
@@ -169,7 +170,7 @@
         orderHost.replaceChildren(make('p','help','当前订单无法核对，请刷新后重试。'));
         if(receipt)notify('服务端已收到并确认操作，但最新状态刷新失败，请刷新后重新核对。',true);
         else showError(error);
-      }finally{if(connected()&&generation===loadGeneration){filter.disabled=false;loadController=null;}}
+      }finally{finish();if(connected()&&generation===loadGeneration){filter.disabled=false;loadController=null;}}
     }
     async function commit(path,payload,isValid,receipt){
       const result=await shopApi(path,payload);

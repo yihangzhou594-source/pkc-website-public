@@ -27,7 +27,7 @@ function renderFirstWeekNotice(state){
  }
 }
 function setStatus(view,state,zh,enTitle,zhHint,enHint){
- view.dataset.eventState=state;
+ view.dataset.eventState=state;view.setAttribute('aria-busy',String(state==='loading'));
  setText(view.querySelector('strong'),zh,enTitle);
  setText(view.querySelector('span'),zhHint,enHint);
 }

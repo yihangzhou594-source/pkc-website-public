@@ -11,13 +11,13 @@
 <link rel="stylesheet" href="/season2027/style.css">
 <script src="/season2027/vendor/supabase-2.112.0.js"></script>
 <script type="module" src="/oa-connect.js"></script>
-</head>
+<link rel="stylesheet" href="/pkc-loading.css"></head>
 <body>
 <header><div class="wrap nav"><a class="brand" href="/"><img src="/hoks-logo-transparent.png" alt="">薄扶林王者杯</a></div></header>
 <main class="wrap">
  <section class="hero"><h1>连接赛事工作台</h1></section>
  <section class="card">
-  <p id="oa-status" role="status">正在核对官网登录状态。</p>
+  <p id="oa-status" role="status" aria-busy="true" data-pkc-loading>正在核对官网登录状态。 / Checking website sign-in.</p>
   <span id="oa-login" hidden><a class="btn" href="/login?return=oa-workbench">登录官网</a></span>
   <span id="oa-retry" hidden><a class="btn" href="https://oa.pkc.example.invalid/oa-bridge/start?view=home">重新连接</a></span>
   <span id="oa-registration" hidden><a class="btn" href="/season2027/my-registration">查看报名状态</a></span>

@@ -14,7 +14,7 @@
   <script defer src="/pkc-header.js"></script>
   <script src="/season2027/vendor/supabase-2.112.0.js"></script>
   <script type="module" src="/points-shop.js"></script>
-</head>
+<link rel="stylesheet" href="/pkc-loading.css"></head>
 <body>
   <header class="site-header pkc-static-header">
     <a class="brand" href="/"><img class="crest-small" src="/hoks-logo-transparent.png" alt=""><span><b>薄扶林王者杯</b><small>POKFULAM KING'S CUP</small></span></a>
@@ -51,7 +51,7 @@
           <a href="#shopLedgerSection" class="btn ghost"><span data-shop-zh>积分流水</span><span data-shop-en>Points ledger</span></a>
         </div>
       </div>
-      <p id="shopStatus" class="shop-status" role="status" aria-live="polite"></p>
+      <p id="shopStatus" class="shop-status" role="status" aria-live="polite" aria-busy="false" data-pkc-loading></p>
       <div id="shopPendingRecovery" class="shop-pending-recovery" hidden></div>
     </section>
 
@@ -60,7 +60,7 @@
       <p class="shop-muted" data-shop-zh>仅可兑换已上架、有价格且有库存的商品。</p>
       <p class="shop-muted" data-shop-en>Only listed items with a price and available stock can be redeemed.</p>
       <p class="shop-window" id="shopWindow" role="status">…</p>
-      <p id="shopCatalogStatus" class="shop-status" role="status" aria-live="polite"></p>
+      <p id="shopCatalogStatus" class="shop-status" role="status" aria-live="polite" aria-busy="true" data-pkc-loading>正在读取商城状态… / Loading the Points Shop…</p>
       <div id="shopProducts" class="shop-products" aria-live="polite"></div>
       <div id="shopEmpty" class="shop-empty" hidden><strong data-shop-zh>即将开放</strong><strong data-shop-en>Opening soon</strong><p data-shop-zh>暂无可兑换商品，请稍后查看。</p><p data-shop-en>No items are available yet. Please check back later.</p></div>
     </section>

@@ -357,3 +357,15 @@ button.danger[type=submit]:hover:not(:disabled){background:#752222;border-color:
 .player-match-list{margin-block:4px 0}.player-match-list li{gap:12px;padding-block:16px}.player-match-info p{margin-block:4px 8px}.player-status{color:var(--muted);font-size:.875rem}.player-status-warning{color:var(--warning);font-weight:600}
 .player-poll-heading{margin-block:20px 8px}.player-poll-heading h2{margin-block:0 8px}.player-weekly-detail{margin-block:12px 4px}
 @media(max-width:600px){.player-overview{gap:20px}.player-overview>div+div{border-block-start:1px solid var(--line);padding-block-start:16px}.player-primary-link{inline-size:100%}.player-weekly-action .player-secondary{inline-size:100%}.player-actions>*{flex:1 1 110px}.player-match-list li{gap:4px}.player-report{padding-inline:0;align-self:flex-start}}
+
+/* Local initial-loading projection: no overlay, no focusable fake controls. */
+.oa-loading-state{margin-block:1rem;min-width:0;max-width:100%;}
+.oa-loading-status{font-size:.9rem;color:var(--muted);font-weight:500;margin:0 0 .65rem;min-block-size:1.4em;}
+.oa-skeleton[aria-busy="true"]{background:var(--paper);padding:1.1rem 1.25rem;border:1px solid var(--line);border-radius:var(--radius);min-width:0;--oa-skeleton-tone:#e1e7ea;--oa-skeleton-highlight:#f3f6f7;}
+.oa-skeleton[aria-busy="true"] :is(h2,p){background-color:var(--oa-skeleton-tone);border-radius:.3rem;min-block-size:.85em;margin:0 0 .85rem;width:100%;}
+.oa-skeleton[aria-busy="true"] h2{width:42%;max-width:18rem;min-block-size:1.1em;margin-bottom:1.2rem;}
+.oa-skeleton[aria-busy="true"] p:last-child{width:68%;margin-bottom:0;}
+@media(prefers-reduced-motion:no-preference){.oa-skeleton[aria-busy="true"] :is(h2,p){background-image:linear-gradient(110deg,transparent,var(--oa-skeleton-highlight),transparent);background-size:200% 100%;animation:oa-skeleton-shimmer 1.8s linear infinite;}}
+@keyframes oa-skeleton-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(forced-colors:active){.oa-skeleton[aria-busy="true"] :is(h2,p){forced-color-adjust:none;background:GrayText;animation:none;}}
+@media(max-width:600px){.oa-skeleton[aria-busy="true"]{padding:.9rem;}.oa-skeleton[aria-busy="true"] h2{width:64%;}}

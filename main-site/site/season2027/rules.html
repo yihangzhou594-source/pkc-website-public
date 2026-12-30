@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-HK" id="top">
-<head><script src="/pkc-language.js"></script><link rel="stylesheet" href="/_next/static/chunks/0pde22q5tzxhf.css"><meta name="text-scale" content="scale">
+<head><script src="/pkc-language.js"></script><script>(()=>{const root=document.documentElement;if(window.pkcLanguage?.get()==="en"){root.lang="en";root.dataset.rulesLoading="pending";setTimeout(()=>{if(root.dataset.rulesLoading==="pending"&&!root.hasAttribute("data-rules-module-started")){root.dataset.rulesLoading="error";document.querySelector(".rules-loading-visual")?.setAttribute("aria-busy","false");}},12000);}})();</script><link rel="stylesheet" href="/_next/static/chunks/0pde22q5tzxhf.css"><meta name="text-scale" content="scale">
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="description" content="2027 春季赛赛事规程和 2026-12-26 专项修正公告。">
@@ -8,6 +8,7 @@
  <link rel="icon" href="/favicon.svg">
  <link rel="stylesheet" href="/season2027/style.css">
  <link rel="stylesheet" href="/season2027/rules.css">
+ <link rel="stylesheet" href="/pkc-loading.css">
  <script type="module" src="/season2027/rules.js"></script>
 <link rel="stylesheet" href="/pkc-header.css"><script defer src="/pkc-header.js"></script></head>
 <body>
@@ -18,7 +19,16 @@
 <div class="header-actions"><a class="pkc-oa-entry" data-pkc-oa-entry="header" href="https://oa.pkc.example.invalid/">赛事工作台</a><a class="language-switch" href="/" data-pkc-static-locale aria-label="English homepage"><span class="active">中</span><i>/</i><span>EN</span></a><a class="header-cta" href="/login">账号中心</a></div>
 </header>
  <main class="wrap pkc-season rules-page">
-  <section class="hero page-mast"><p class="kicker">SPRING 2027</p><h1>赛事规程</h1><p>2027 春季赛修订版 · 2026 年 12 月 28 日</p></section>
+  <section class="hero page-mast"><p class="kicker">SPRING 2027</p><h1><span class="rules-initial-zh">赛事规程</span><span class="rules-initial-en" lang="en">Competition Rules</span></h1><p><span class="rules-initial-zh">2027 春季赛修订版 · 2026 年 12 月 28 日</span><span class="rules-initial-en" lang="en">Spring 2027 revision · 28 December 2026</span></p></section>
+  <section class="card rules-loading" lang="en">
+   <p class="rules-loading-status" role="status">Loading the English reference translation…</p>
+   <div class="rules-loading-visual" aria-busy="true"><div class="pkc-loading-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>
+   <div class="rules-loading-error">
+    <p role="alert">The English reference translation is temporarily unavailable.</p>
+    <p>The original Chinese rules remain authoritative. You can retry the reference translation or read the original Chinese rules.</p>
+    <div class="rules-loading-actions"><a class="btn" href="?lang=en" data-rules-retry>Retry English translation</a><a class="btn ghost" href="?lang=zh" data-rules-original>Read original Chinese rules</a></div>
+   </div>
+  </section>
   <div class="status"><strong>组委会已审定 · 正式发布</strong> 生效时点以官网及官方赛事群正式公告载明的时间为准。</div>
   <div class="rules-actions">
    <a class="btn button primary" href="/season2027/documents/competition-rules.pdf">规程 PDF</a>

@@ -47,7 +47,7 @@ const TEXT={
   requiredNote:'带 * 为必填项。',
   name:'证件英文姓名', uid:'十位学号', uidHelp:'输入正好 10 位数字，保留开头的 0。',
   from:'修业期开始', to:'修业期结束', alias:'中文游戏昵称', englishAlias:'英文昵称（选填）',
-  recruitProfileTitle:'招募资料（选填）', recruitProfileHelp:'仅本人、符合条件且尚未成功报名的队长（本人未组队时）及组委会可查看参赛宣言与巅峰分。请勿填写真实姓名、学号、证件号码或其他敏感信息。', peakScore:'巅峰分（选填）', declaration:'参赛宣言（选填）', declarationHelp:'最多200字；不填写不影响参赛资格。', saveRecruitProfile:'保存招募资料', recruitProfileSaved:'招募资料已保存。', recruitDraftUnsaved:'预注册已提交，选填招募资料尚未保存。以下内容在当前页面保留，可重试保存；刷新或离开页面前请先保存或复制。', appliedWithRecruitProfile:'预注册与选填招募资料均已保存，等待核验。', appliedRecruitPending:'预注册已提交，等待核验；选填招募资料未保存，请在下方重试。', invalidRecruitProfile:'巅峰分须为0至9999整数；宣言最多200字，不含尖括号、@、连续8位数字或控制字符。', cancelTitle:'撤回预注册', cancelHelp:'撤回后不再保留本届参赛资格，可在报名开放时重新提交，不影响官网账号及积分。', cancelTeamHelp:'队长须先转让队长或解散队伍，再撤回本人预注册。', cancelLeavesTeam:'你尚未正式报名，撤回预注册时会同时退出当前队伍，并取消相关队伍申请及参赛确认。', cancelConfirmWithTeam:'确定撤回本届预注册并同时退出当前队伍？本届资格、申请版本及参赛确认将失效；不会影响官网账号及积分。', cancelButton:'撤回预注册', cancelConfirm:'确定撤回本届预注册？本届资格将失效、原申请版本不再生效。此操作不影响官网账号及积分。', cancelSuccess:'已撤回本届预注册。', cancelledNotice:'预注册已撤回。如需重新参赛，请在报名开放期间重新提交申请并完成核验。', wechat:'微信号', wechatHelp:'3–32 位字母、数字、下划线或连字符。', rank:'段位（选填，用于招募及队内协作）', rankChoose:'请选择段位', rankHelp:'官网预注册、审核与提交不设段位门槛，也不要求王者赛宝凭证；可留空。填写的内容仅用于招募及队内协作。', rankNoGate:'官网预注册与审核不设段位门槛，无需赛宝凭证。之后在王者赛宝报名须达到钻石及以上。', errRank:'段位说明最多 20 个字符，且不能包含 @ 或连续 8 位数字。',
+  recruitProfileTitle:'招募资料（选填）', recruitProfileCurrentEditScope:'当前可更新巅峰分和参赛宣言；段位及擅长英雄来自你提交的预注册资料。', recruitProfileHelp:'仅本人、符合条件且尚未成功报名的队长（本人未组队时）及组委会可查看参赛宣言与巅峰分。请勿填写真实姓名、学号、证件号码或其他敏感信息。', peakScore:'巅峰分（选填）', declaration:'参赛宣言（选填）', declarationHelp:'最多200字；不填写不影响参赛资格。', saveRecruitProfile:'保存招募资料', recruitProfileSaved:'招募资料已保存。', recruitDraftUnsaved:'预注册已提交，选填招募资料尚未保存。以下内容在当前页面保留，可重试保存；刷新或离开页面前请先保存或复制。', appliedWithRecruitProfile:'预注册与选填招募资料均已保存，等待核验。', appliedRecruitPending:'预注册已提交，等待核验；选填招募资料未保存，请在下方重试。', invalidRecruitProfile:'巅峰分须为0至9999整数；宣言最多200字，不含尖括号、@、连续8位数字或控制字符。', cancelTitle:'撤回预注册', cancelHelp:'撤回后不再保留本届参赛资格，可在报名开放时重新提交，不影响官网账号及积分。', cancelTeamHelp:'队长须先转让队长或解散队伍，再撤回本人预注册。', cancelLeavesTeam:'你尚未正式报名，撤回预注册时会同时退出当前队伍，并取消相关队伍申请及参赛确认。', cancelConfirmWithTeam:'确定撤回本届预注册并同时退出当前队伍？本届资格、申请版本及参赛确认将失效；不会影响官网账号及积分。', cancelButton:'撤回预注册', cancelConfirm:'确定撤回本届预注册？本届资格将失效、原申请版本不再生效。此操作不影响官网账号及积分。', cancelSuccess:'已撤回本届预注册。', cancelledNotice:'预注册已撤回。如需重新参赛，请在报名开放期间重新提交申请并完成核验。', wechat:'微信号', wechatHelp:'3–32 位字母、数字、下划线或连字符。', rank:'段位（选填，填写当前段位）', rankChoose:'请选择段位', rankHelp:'官网预注册、审核与提交不设段位门槛，也不要求王者赛宝凭证；可留空。填写的内容仅用于招募及队内协作。', rankNoGate:'官网预注册与审核不设段位门槛，无需赛宝凭证。之后在王者赛宝报名须达到钻石及以上。', errRank:'段位说明最多 20 个字符，且不能包含 @ 或连续 8 位数字。',
   primary:'首选分路', primaryChoose:'请选择首选分路', secondary:'备选分路', secondaryNone:'不选',
   heroesLegend:'擅长英雄（选填，最多 3 个）', heroGroup:'擅长英雄 {n}', heroName:'英雄名称', heroPower:'英雄战力',
   consentPics:'我已阅读并同意当前版本的个人资料收集声明（版本：{version}）。',
@@ -98,7 +98,7 @@ const TEXT={
   closedTeamHint:'报名关闭期间可以查看队伍状态，但不能创建队伍、招募、确认或提交。',
   acceptedTitle:'正式报名成功，名单已锁定', acceptedNote:'提交成功即锁定名单，不得新增、删减、更换或补位。',
   acceptedTeam:'队伍', acceptedSlot:'名额序号', acceptedAt:'录取时间（香港时间）',
-  publicNotice:'报名须知与赛事文件', publicRules:'竞赛规程', nextTitle:'下一步', nextRules:'查看竞赛规程', nextNotice:'查看报名须知', nextOA:'进入赛事工作台',
+  resourcesTitle:'报名资料与规程', publicNotice:'报名须知与赛事文件', publicRules:'竞赛规程', nextTitle:'下一步', nextOA:'进入赛事工作台',
   nextOAHint:'本届正式报名成功且参赛资格有效的队长、队员，或获授权的管理员可登录工作台。未正式录取的选手没有工作台权限。',
   msgApplied:'预注册已提交，等待核验。', msgCreated:'队伍已创建。', msgRequest:'入队申请已送出，等待队长接纳。',
   msgRecruit:'招募分路已保存。', msgAccepted:'已接纳该入队申请。', msgLeft:'已退出队伍。', msgDisbanded:'队伍已解散，全员恢复未组队状态。', msgConfirmed:'参赛时间承诺已确认。',
@@ -138,7 +138,7 @@ const TEXT={
   requiredNote:'Fields marked * are required.',
   name:'Full English name on student card', uid:'10-digit student number', uidHelp:'Enter exactly 10 digits and keep any leading 0.',
   from:'Study period start', to:'Study period end', alias:'Chinese in-game name', englishAlias:'English in-game name (optional)',
-  recruitProfileTitle:'Recruitment profile (optional)', recruitProfileHelp:'Only you, eligible captains who have not successfully registered (while you are ungrouped), and the Organising Committee may view your declaration and peak score. Do not enter legal names, university IDs, document numbers or other sensitive information.', peakScore:'Peak score (optional)', declaration:'Participation declaration (optional)', declarationHelp:'Up to 200 characters. Leaving it blank does not affect eligibility.', saveRecruitProfile:'Save recruitment profile', recruitProfileSaved:'Recruitment profile saved.', recruitDraftUnsaved:'Pre-registration was submitted, but the optional recruitment profile was not saved. Your entries are retained on this page; retry saving or copy them before refreshing or leaving.', appliedWithRecruitProfile:'Pre-registration and the optional recruitment profile were saved. Awaiting verification.', appliedRecruitPending:'Pre-registration was submitted and awaits verification; the optional recruitment profile was not saved. Retry below.', invalidRecruitProfile:'Peak score must be a whole number from 0 to 9999. Declaration: up to 200 characters, no angle brackets, @, eight consecutive digits or control characters.', cancelTitle:'Withdraw pre-registration', cancelHelp:'Withdrawal invalidates your eligibility for this season. You may reapply while registration is open; your website account and points remain unaffected.', cancelTeamHelp:'Captains must transfer captaincy or disband the team before withdrawing their own pre-registration.', cancelLeavesTeam:'You have not successfully registered. Withdrawing will also remove you from your current team and cancel related join requests and attendance confirmation.', cancelConfirmWithTeam:'Withdraw your pre-registration and leave your current team at the same time? Your current-season eligibility, application version and attendance confirmation will become invalid; your website account and points will remain unaffected.', cancelButton:'Withdraw pre-registration', cancelConfirm:'Withdraw this season’s pre-registration? Your eligibility and previous application version will no longer be valid. Your website account and points remain unaffected.', cancelSuccess:'Pre-registration withdrawn.', cancelledNotice:'Pre-registration has been withdrawn. If you plan to participate, submit a new application and complete verification while registration is open.', wechat:'WeChat ID', wechatHelp:'3–32 letters, digits, underscores or hyphens.', rank:'Rank (optional, recruitment and team coordination)', rankChoose:'Select rank', rankHelp:'The website pre-registration, review and submission have no rank threshold and do not require a Saibao credential; leave blank if you prefer. A rank, if entered, is shown for recruitment and team coordination only.', rankNoGate:'No rank or Saibao proof is required here. Later registration on Saibao requires Diamond or above.', errRank:'Rank note must be at most 20 characters without @ or 8 consecutive digits.',
+  recruitProfileTitle:'Recruitment profile (optional)', recruitProfileCurrentEditScope:'Peak score and declaration can be updated here. Rank and main heroes come from your submitted pre-registration.', recruitProfileHelp:'Only you, eligible captains who have not successfully registered (while you are ungrouped), and the Organising Committee may view your declaration and peak score. Do not enter legal names, university IDs, document numbers or other sensitive information.', peakScore:'Peak score (optional)', declaration:'Participation declaration (optional)', declarationHelp:'Up to 200 characters. Leaving it blank does not affect eligibility.', saveRecruitProfile:'Save recruitment profile', recruitProfileSaved:'Recruitment profile saved.', recruitDraftUnsaved:'Pre-registration was submitted, but the optional recruitment profile was not saved. Your entries are retained on this page; retry saving or copy them before refreshing or leaving.', appliedWithRecruitProfile:'Pre-registration and the optional recruitment profile were saved. Awaiting verification.', appliedRecruitPending:'Pre-registration was submitted and awaits verification; the optional recruitment profile was not saved. Retry below.', invalidRecruitProfile:'Peak score must be a whole number from 0 to 9999. Declaration: up to 200 characters, no angle brackets, @, eight consecutive digits or control characters.', cancelTitle:'Withdraw pre-registration', cancelHelp:'Withdrawal invalidates your eligibility for this season. You may reapply while registration is open; your website account and points remain unaffected.', cancelTeamHelp:'Captains must transfer captaincy or disband the team before withdrawing their own pre-registration.', cancelLeavesTeam:'You have not successfully registered. Withdrawing will also remove you from your current team and cancel related join requests and attendance confirmation.', cancelConfirmWithTeam:'Withdraw your pre-registration and leave your current team at the same time? Your current-season eligibility, application version and attendance confirmation will become invalid; your website account and points will remain unaffected.', cancelButton:'Withdraw pre-registration', cancelConfirm:'Withdraw this season’s pre-registration? Your eligibility and previous application version will no longer be valid. Your website account and points remain unaffected.', cancelSuccess:'Pre-registration withdrawn.', cancelledNotice:'Pre-registration has been withdrawn. If you plan to participate, submit a new application and complete verification while registration is open.', wechat:'WeChat ID', wechatHelp:'3–32 letters, digits, underscores or hyphens.', rank:'Current rank (optional)', rankChoose:'Select rank', rankHelp:'The website pre-registration, review and submission have no rank threshold and do not require a Saibao credential; leave blank if you prefer. A rank, if entered, is shown for recruitment and team coordination only.', rankNoGate:'No rank or Saibao proof is required here. Later registration on Saibao requires Diamond or above.', errRank:'Rank note must be at most 20 characters without @ or 8 consecutive digits.',
   primary:'Primary lane', primaryChoose:'Select primary lane', secondary:'Secondary lane', secondaryNone:'None',
   heroesLegend:'Main heroes (optional, up to 3)', heroGroup:'Hero {n}', heroName:'Hero name', heroPower:'Hero power',
   consentPics:'I have read and agree to the current Personal Information Collection Statement (version: {version}).',
@@ -189,7 +189,7 @@ const TEXT={
   closedTeamHint:'While registration is closed you can view team status but cannot create, recruit, confirm or submit.',
   acceptedTitle:'Registration accepted — roster locked', acceptedNote:'Submission locks the roster; no additions, removals, replacements or fill-ins are allowed.',
   acceptedTeam:'Team', acceptedSlot:'Slot', acceptedAt:'Accepted at (Hong Kong time)',
-  publicNotice:'Registration notice and event documents', publicRules:'Competition rules', nextTitle:'Next steps', nextRules:'Competition rules', nextNotice:'Registration notice', nextOA:'Open the event workbench',
+  resourcesTitle:'Registration documents & rules', publicNotice:'Registration notice and event documents', publicRules:'Competition rules', nextTitle:'Next steps', nextOA:'Open the event workbench',
   nextOAHint:'Captains and members with valid eligibility and confirmed official registration, or authorized administrators, can sign in to the workbench. Players not officially accepted do not have player access.',
   msgApplied:'Pre-registration submitted and awaiting review.', msgCreated:'Team created.', msgRequest:'Join request sent; waiting for the captain.',
   msgRecruit:'Recruiting lanes saved.', msgAccepted:'Join request accepted.', msgLeft:'You left the team.', msgDisbanded:'Team disbanded. All members are now ungrouped.', msgConfirmed:'Attendance commitment confirmed.',
@@ -957,7 +957,7 @@ function applicationForm(){
  form.append(h('div',{class:'rc-row'},fieldWrap([t('alias'),req()],alias),fieldWrap([t('primary'),req()],primary)));
  form.append(fieldWrap([t('wechat'),req()],wechat,t('wechatHelp')));
  const details=h('details',{class:'rc-heroes'},
-  h('summary',{},en?'Optional game and recruitment details':'补充游戏及招募资料（选填）'),
+  h('summary',{},t('recruitProfileTitle')),
   h('div',{class:'rc-row'},fieldWrap(t('englishAlias'),english),fieldWrap(t('secondary'),secondary)),
   fieldWrap(t('rank'),rank,t('rankHelp')),
   h('h3',{},t('heroesLegend')));
@@ -971,7 +971,7 @@ function applicationForm(){
  form.append(details);
  const optionalRecruit=typeof app.can_cancel==='boolean'||app.recruitment_profile_enabled===true;
  const peakScore=h('input',{type:'number',min:0,max:9999,step:1,inputmode:'numeric'}),declaration=h('textarea',{rows:3,maxlength:200});
- if(optionalRecruit)details.append(h('fieldset',{class:'rc-sub'},h('legend',{},t('recruitProfileTitle')),h('p',{class:'muted'},t('recruitProfileHelp')),fieldWrap(t('peakScore'),peakScore),fieldWrap(t('declaration'),declaration,t('declarationHelp'))));
+ if(optionalRecruit)details.append(h('div',{class:'rc-sub'},h('p',{class:'muted'},t('recruitProfileHelp')),fieldWrap(t('peakScore'),peakScore),fieldWrap(t('declaration'),declaration,t('declarationHelp'))));
  const pics=h('input',{type:'checkbox',required:true});
  const current=consentCurrent(app);
  const context=identityContext();
@@ -1076,7 +1076,7 @@ function recruitProfilePanel(){
  const score=h('input',{type:'number',min:0,max:9999,step:1,inputmode:'numeric',value:profile.peak_score??''});
  const declaration=h('textarea',{rows:4,maxlength:200,value:profile.declaration});
  const button=h('button',{type:'submit',class:'btn ghost',disabled:busy},t('saveRecruitProfile'));
- form.append(h('p',{class:'muted'},t('recruitProfileHelp')),fieldWrap(t('peakScore'),score),fieldWrap(t('declaration'),declaration,t('declarationHelp')),h('div',{class:'rc-actions'},button));
+ form.append(h('p',{class:'muted'},t('recruitProfileCurrentEditScope')),h('p',{class:'muted'},t('recruitProfileHelp')),fieldWrap(t('peakScore'),score),fieldWrap(t('declaration'),declaration,t('declarationHelp')),h('div',{class:'rc-actions'},button));
  const controls=[score,declaration];
  form.captureLanguageDraft=()=>({context,appVersion,revision:profile.revision,values:controls.map(el=>el.value)});
  form.restoreLanguageDraft=draft=>{if(isCurrentIdentity(draft.context)&&draft.appVersion===appVersion&&draft.revision===profile.revision)controls.forEach((el,index)=>el.value=draft.values[index]);};
@@ -1122,8 +1122,6 @@ function nextStepsCard(){
  return h('section',{class:'card',id:'next-steps-card'},
   h('h2',{},t('nextTitle')),
   h('ul',{class:'list'},
-   h('li',{},h('a',{href:'/rules'},t('nextRules'))),
-   h('li',{},h('a',{href:'/season2027/registration'},t('nextNotice'))),
    h('li',{},h('a',{href:'https://oa.pkc.example.invalid/',target:'_blank',rel:'noopener noreferrer'},t('nextOA')),' — '+t('nextOAHint'))));
 }
 
@@ -1535,7 +1533,7 @@ function render(){
  if(!root)return;
  root.setAttribute('aria-busy',String(loading));if(!loading)root.style.minHeight='';
  root.replaceChildren();
- if(loading){root.append(h('section',{class:'card'},h('p',{class:'muted'},t('loading'))));return;}
+ if(loading){root.append(h('section',{class:'card'},h('p',{class:'muted',role:'status'},t('loading')),h('div',{class:'pkc-loading-skeleton','aria-hidden':'true'},h('i'),h('i'),h('i'))));return;}
  if(!season){
   root.append(h('section',{class:'card'},h('h2',{},t('seasonUnavailable')),
    h('div',{class:'rc-actions'},h('button',{type:'button',class:'btn',onclick:()=>explicitRefresh()},t('retry')))));

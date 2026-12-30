@@ -90,14 +90,14 @@ try{
  assert.equal(votes,3);
  // A personal-data outage does not mean the signed-in user has logged out.
  failMine=true;await page.locator('header .language-switch').click();
- await page.waitForFunction(()=>document.querySelector('[data-spring-predictions] ol')?.getAttribute('aria-busy')!=='true');
+ await page.waitForFunction(()=>document.querySelector('[data-spring-predictions]')?.dataset.personalState==='done');
  assert.equal(await page.locator('[data-prediction-login]').isVisible(),false,'a transient personal prediction API outage must not ask for sign-in');
  assert.equal(await page.locator('.prediction-form').count(),0);
  assert.equal(await page.locator('[data-prediction-summary]').isVisible(),false);
  failMine=false;await page.locator('header .language-switch').click();
- await page.locator('[data-prediction-summary]').waitFor();
+ await page.locator('[data-prediction-summary]').getByText(/12/).waitFor();
  failPublic=true;await page.locator('header .language-switch').click();
- await page.waitForFunction(()=>document.querySelector('[data-spring-predictions] ol')?.getAttribute('aria-busy')!=='true');
+ await page.waitForFunction(()=>document.querySelector('[data-spring-predictions]')?.dataset.personalState==='done');
  assert.equal(await page.locator('[data-prediction-summary]').isVisible(),false,'failed public schedule refresh must not retain stale private summary');
  failPublic=false;
  await page.evaluate(k=>{localStorage.removeItem(k);dispatchEvent(new StorageEvent('storage',{key:k,newValue:null}));},key);

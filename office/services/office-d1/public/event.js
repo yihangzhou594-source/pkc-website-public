@@ -54,7 +54,7 @@
    };
   }
   async function load(previous){
-   let value;
+   const finish=!previous&&section.hidden?(window.pkcInitialLoading?.(view,'正在读取学生证资料状态…','Loading student-card status…')||(()=>{})):(()=>{});let value;
    try{
     value=await api(endpoint);
     if(typeof value?.closed!=='boolean'||!Number.isFinite(Date.parse(value.delete_at)))throw new Error();
@@ -64,7 +64,7 @@
     paint();
     message(previous?.closed?'已关闭收集及查看，暂时无法读取删除核验状态。':'暂时无法确认学生证资料状态，请重新读取。');
     refresh(previous);return;
-   }
+   }finally{finish();}
    if(!section.isConnected)return;
    paint();
    if(value.closed){
@@ -117,7 +117,7 @@
  }
  async function schedulePolicyPanel(view,api,showError,openMatchDraft){
   const section=add(view,'section');section.className='panel';add(section,'h2',L('赛程编排配置','Scheduling configuration'));
-  let value;try{value=await api('/api/event/schedule-policy');if(!Number.isInteger(value?.revision)||!Array.isArray(value.breaks)||!Array.isArray(value.teams))throw Error('invalid schedule policy');}catch(error){if(section.isConnected)add(section,'p',L('赛程配置暂不可用。','Scheduling configuration is unavailable.'));return;}
+  const finish=window.pkcInitialLoading?.(section,'正在读取赛程配置…','Loading scheduling configuration…')||(()=>{});let value;try{value=await api('/api/event/schedule-policy');if(!Number.isInteger(value?.revision)||!Array.isArray(value.breaks)||!Array.isArray(value.teams))throw Error('invalid schedule policy');}catch(error){if(section.isConnected)add(section,'p',L('赛程配置暂不可用。','Scheduling configuration is unavailable.'));return;}finally{finish();}
   if(!section.isConnected)return;
   const f=add(section,'form');
   const start=field(f,L('开赛日期（香港）','Season start (Hong Kong)'),'date',value.start_day);start.required=true;
@@ -180,7 +180,7 @@
  }
  function weeklyAvailabilityPanel(view,api,notify,showError){
   const section=add(view,'section');section.className='panel weekly-availability';
-  let selected='',busy=false;
+  let selected='',busy=false,firstLoad=true;
   function heading(){section.replaceChildren();weeklyText(section,'h2','队伍每周可用时间','Weekly team availability');weeklyText(section,'p','首周在报名截止前提交；后续每周至少提前两周。仅显示队长最终提交的时段与备注，不显示个人投票或队内备注。每格两小时：周一至周五 18:00–24:00，周末 08:00–24:00（香港时间）。供组委会人工排期参考，不自动排赛、不因缺报自动判罚。','First week: submit by the registration deadline; later weeks: at least two weeks ahead. Only the captain’s final slots and note are shown, not individual votes or internal notes. Two-hour slots: weekdays 18:00–24:00, weekends 08:00–24:00 (Hong Kong time). This is for committee scheduling, not automatic fixtures or penalties.','help');}
   function counts(week){return {submitted:week.teams.filter(t=>t.status==='submitted').length,missing:week.teams.filter(t=>['missing','closed_missing'].includes(t.status)).length,review:week.teams.filter(t=>t.status==='needs_review').length};}
   function paint(value){if(!section.isConnected)return;heading();
@@ -235,10 +235,10 @@
    }
    select.onchange=()=>{selected=select.value;renderWeek();};renderWeek();
   }
-  async function load(){if(busy||!section.isConnected)return;busy=true;heading();weeklyText(section,'p','正在读取周度状态…','Loading weekly status…','help');
+  async function load(){if(busy||!section.isConnected)return;busy=true;heading();const finish=firstLoad?(window.pkcInitialLoading?.(section,'正在读取周度状态…','Loading weekly status…')||(()=>{})):(()=>{});if(!firstLoad)weeklyText(section,'p','正在读取周度状态…','Loading weekly status…','help');firstLoad=false;
    try{const v=await api(weeklyPath);if(!weeklyValid(v))throw new Error('invalid weekly availability');if(section.isConnected)paint(v);}
    catch(error){if(section.isConnected){heading();weeklyText(section,'p',error?.status===404?'周度队伍可用时间暂未启用。':'暂时无法读取周度状态，请稍后重试。',error?.status===404?'Weekly availability is not enabled yet.':'Weekly status is unavailable; try again.','help');const retry=weeklyText(section,'button','重新读取周度状态','Reload weekly status');retry.type='button';retry.onclick=()=>load();}}
-   finally{busy=false;}
+   finally{finish();busy=false;}
   }
   return load();
  }
@@ -248,8 +248,9 @@
   const head=add(view,'section');head.className='intro panel';
   add(head,'h1',({settings:'赛事设置',availability:'比赛约时',release:'发布赛程'})[mode]);
   if(mode==='availability'){if(role==='chair')void weeklyAvailabilityPanel(view,api,notify,showError);else if(['captain','member'].includes(role))weeklyCaptainPanel(view,role);}
-  const playerPoll=mode==='availability'&&['captain','member'].includes(role);let pollState=null;
-  if(playerPoll){const section=add(view,'section');section.className='player-poll-heading';weeklyText(section,'h2','单场比赛约时','Individual match polls');pollState=weeklyText(section,'p','正在读取组委会发起的候选时段…','Loading match time polls…','help');pollState.setAttribute('role','status');}
+  const playerPoll=mode==='availability'&&['captain','member'].includes(role);
+  if(playerPoll){const section=add(view,'section');section.className='player-poll-heading';weeklyText(section,'h2','单场比赛约时','Individual match polls');}
+  const finish=window.pkcInitialLoading?.(view,playerPoll?'正在读取组委会发起的候选时段…':'正在读取赛事资料…',playerPoll?'Loading match time polls…':'Loading event data…')||(()=>{});
   const path='/api/event/'+mode;
   const send=async body=>{
    try{await api(path,body);if(view.isConnected){const shown=await show('event-'+mode,mode==='release'?{matchId:body.match_id}:{});if(shown!==false)notify('已保存。');}}
@@ -258,7 +259,7 @@
   try{
    const value=await api(path);
    if(!view.isConnected)return;
-   if(playerPoll){if(!Array.isArray(value))throw Error(L('比赛约时状态暂不可核实。','Match availability is unavailable.'));pollState.remove();}
+   if(playerPoll&&!Array.isArray(value))throw Error(L('比赛约时状态暂不可核实。','Match availability is unavailable.'));finish();
    if(mode==='settings'){
     const f=add(view,'form');f.className='panel';add(f,'h2','2027 春季赛');
     const actual=add(f,'p');actual.dataset.registrationStatus='';actual.setAttribute('role','status');bind(actual,()=>registrationStatus(value));
@@ -341,6 +342,6 @@
     }
    }
    if(focusHeading)requestAnimationFrame(()=>{if(view.isConnected&&focusHeading.isConnected){focusHeading.focus({preventScroll:true});focusHeading.scrollIntoView({block:'center',behavior:'instant'});}});
-  }catch(error){if(view.isConnected){if(!playerPoll||error?.status===401)showError(error);else{if(pollState?.isConnected)pollState.remove();const p=weeklyText(view,'p','暂时无法读取单场比赛约时，暂无结果不代表没有待办。','Match polls are unavailable; this does not mean there are no tasks.','help');p.setAttribute('role','alert');const retry=weeklyText(view,'button','重新读取单场约时','Retry match polls');retry.type='button';retry.onclick=()=>show('event-availability');}}}
+  }catch(error){if(view.isConnected){if(!playerPoll||error?.status===401)showError(error);else{const p=weeklyText(view,'p','暂时无法读取单场比赛约时，暂无结果不代表没有待办。','Match polls are unavailable; this does not mean there are no tasks.','help');p.setAttribute('role','alert');const retry=weeklyText(view,'button','重新读取单场约时','Retry match polls');retry.type='button';retry.onclick=()=>show('event-availability');}}}finally{finish();}
  };
 })();

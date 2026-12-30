@@ -85,10 +85,11 @@
    '草案版本无效。':'Invalid draft revision.','新赛季开始日期须晚于本届已配置日期。':'The new season must start after the current configured dates.'
   };
   async function api(path,body){
-   const options={method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}};
+   const deadline=body===undefined?window.pkcReadDeadline?.(15000,controller.signal):null;try{const options={method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:deadline?.signal||controller.signal,headers:{Accept:'application/json'}};
    if(body!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(body);}
    const r=await fetch(path,options);if(!r.ok){const e=new Error(tr('操作未完成，请重新核对。','Operation not confirmed; refresh and review.'));e.status=r.status;if(r.status===400)try{const v=await r.json();if(typeof v.message==='string'&&Object.hasOwn(validationMessages,v.message))e.validationMessage=v.message;}catch{}throw e;}
    const v=await r.json();if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid response');return v;
+   }finally{deadline?.done();}
   }
   const setBusy=v=>{busy=v;controls();};
   const report=(zh,en)=>{if(active())notice(status,zh,en)};
@@ -120,12 +121,13 @@
   function clearDraft(){selected='';revision=0;season.value='';season.readOnly=false;opens.value='';closes.value='';start.value='';end.value='';cardDelete.value='';capacity.value=20;format.value='unconfirmed';durationInputs.forEach((f,i)=>f.value=[120,180,240][i]);breakList.replaceChildren();breaks.splice(0);}
   function placeDraft(d){selected=d.season;revision=d.revision;season.value=d.season;season.readOnly=true;opens.value=d.draft.registration_opens_at.slice(0,16);closes.value=d.draft.registration_closes_at.slice(0,16);start.value=d.draft.start_day;end.value=d.draft.end_day||'';cardDelete.value=d.draft.card_delete_by?.slice(0,16)||'';capacity.value=d.draft.capacity;format.value=d.draft.format;durationInputs.forEach((f,i)=>f.value=d.draft['bo'+[3,5,7][i]+'_minutes']);breakList.replaceChildren();breaks.splice(0);for(const b of d.draft.breaks)addBreak(b.start,b.end);}
   pick.onchange=()=>{const draft=data?.drafts?.find(d=>d.season===pick.value);if(draft)placeDraft(draft);else clearDraft();confirmDraft.checked=false;confirmInit.checked=false;controls();};
+  let firstLoad=true;
   async function load(){
-   setBusy(true);confirmed.checked=false;data=null;metrics.replaceChildren();blockers.replaceChildren();review.replaceChildren();
+   setBusy(true);confirmed.checked=false;data=null;metrics.replaceChildren();blockers.replaceChildren();review.replaceChildren();const finish=firstLoad?(window.pkcInitialLoading?.(blockers,'正在读取收官核验…','Loading closure readiness…')||(()=>{})):(()=>{});firstLoad=false;
    try{const v=await api('/api/season-lifecycle');if(!active())return;
     if(typeof v.ready!=='boolean'||!Array.isArray(v.blockers)||!Array.isArray(v.archives)||!Array.isArray(v.drafts)||!v.checks||!Number.isSafeInteger(v.archive_revision)||v.ready&&!/^[0-9a-f]{64}$/.test(v.fingerprint||''))throw Error('Malformed response');
     data=v;draw();report('已刷新，只读核验未修改生产资料。','Read-only check refreshed; no production data changed.');
-   }catch(e){error(e);}finally{if(active())setBusy(false);}
+   }catch(e){error(e);}finally{finish();if(active())setBusy(false);}
   }
   async function commitArchive(){
    if(!data?.ready||!confirmed.checked)return;

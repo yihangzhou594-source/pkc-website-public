@@ -22,9 +22,9 @@
    });
   }
   const header=node(view,'header','','intro');node(header,'h1',window.pkcOfficialResultsLabel());node(header,'p',L('比赛官方赛果、排名与晋级，独立于竞猜积分。只有经核对的 Live 赛果或生效正式裁决可批准。','Official tournament outcomes, standings and advancement are separate from prediction points. Only verified Live results or effective formal rulings can be approved.'));
-  const loading=node(view,'p',L('正在读取…','Loading…'),'help');loading.setAttribute('role','status');
-  let data;try{data=await api('/api/official-results');if(!intact())return;if(!Array.isArray(data?.matches)||!Array.isArray(data?.teams)||!Array.isArray(data?.stages))throw new Error(L('正式赛果响应异常。','Invalid official results response.'));}catch(e){if(intact())showError(e);return;}
-  loading.remove();const teams=data.teams,teamNames=new Map(teams.map(t=>[t.id,t.name]));
+  const finish=window.pkcInitialLoading?.(view,'正在读取正式赛果…','Loading official results…')||(()=>{});
+  let data;try{data=await api('/api/official-results');if(!intact())return;if(!Array.isArray(data?.matches)||!Array.isArray(data?.teams)||!Array.isArray(data?.stages))throw new Error(L('正式赛果响应异常。','Invalid official results response.'));}catch(e){if(intact())showError(e);return;}finally{finish();}
+  const teams=data.teams,teamNames=new Map(teams.map(t=>[t.id,t.name]));
   const matches=panel(view,L('正式赛果审核','Official result review'),L('确认后追加不可变版本。Live 更正待决时不能批准；不会修改竞猜钱包或正式赛程。','Confirmation appends an immutable revision. Pending Live corrections block approval. Wallet and published fixtures are not changed.'));
   if(!data.matches.length)node(matches,'p',L('暂无本届比赛。','No current-season matches.'),'empty');
   const actionable=data.matches.filter(m=>m.candidate&&!m.fresh);

@@ -59,17 +59,17 @@
    }
   }
   function makeFailure(status){const e=new Error('roster request failed');e.status=status;return e;}
-  async function request(path,body,accept='application/json'){
-   const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',redirect:'error',cache:'no-store',headers:{Accept:accept,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:controller.signal});
+  async function request(path,body,accept='application/json',signal=controller.signal){
+   const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',redirect:'error',cache:'no-store',headers:{Accept:accept,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal});
    if(!response.ok)throw makeFailure(response.status);return response;
   }
   async function load(sync){
-   working=true;controls();describeExport('','');describeState(sync?'正在同步正式名单…':'正在读取同步状态…',sync?'Synchronizing accepted roster…':'Loading synchronization status…');
+   working=true;controls();describeExport('','');describeState(sync?'正在同步正式名单…':initialStatus?'':'正在读取同步状态…',sync?'Synchronizing accepted roster…':initialStatus?'':'Loading synchronization status…');const finish=initialStatus?(window.pkcInitialLoading?.(teams,'正在读取同步状态…','Loading synchronization status…')||(()=>{})):(()=>{}),deadline=sync?null:window.pkcReadDeadline?.(15000,controller.signal);
    try{
-    const response=await request(sync?'/api/roster/sync':'/api/roster/status',sync?{confirmed:true}:undefined);const payload=await response.json();if(!active())return;
+    const response=await request(sync?'/api/roster/sync':'/api/roster/status',sync?{confirmed:true}:undefined,'application/json',deadline?.signal||controller.signal);const payload=await response.json();if(!active())return;
     render(payload);if(sync||loaded?.synced===false||stale===true&&loaded?.synced===true&&!sync&&initialStatus)stale=!loaded.synced;
    }catch(error){if(!active())return;stale=true;if(error.status===401){showError(error);return;}describeState(sync?'同步失败，请重试。':'读取同步状态失败，请重试。',sync?'Synchronization failed. Please retry.':'Unable to load synchronization status. Please retry.');}
-   finally{if(active()){initialStatus=false;working=false;controls();}}
+   finally{deadline?.done();finish();if(active()){initialStatus=false;working=false;controls();}}
   }
   let initialStatus=true;
   function releaseUrl(url){if(liveUrls.delete(url))URL.revokeObjectURL(url);}

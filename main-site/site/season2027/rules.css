@@ -29,3 +29,17 @@
 .rules-body p{line-height:1.68}
 .rules-index a,#rules-results a{font-size:.875rem}
 .rules-sidebar-body{padding:.65rem .75rem}
+
+/* The reviewed English text must arrive before it is displayed. The original
+   Chinese document is never concealed for Chinese-selected readers. */
+.rules-initial-en,.rules-loading,.rules-loading-error{display:none}
+html[data-rules-loading] .rules-initial-en{display:inline}
+html[data-rules-loading] .rules-initial-zh{display:none}
+html[data-rules-loading] .rules-page > :not(.page-mast,.rules-loading),
+html[data-rules-loading] .rules-page + footer{display:none}
+html[data-rules-loading] .rules-loading{display:block;min-block-size:12rem}
+html[data-rules-loading="error"] .rules-loading-status,
+html[data-rules-loading="error"] .rules-loading-visual{display:none}
+html[data-rules-loading="error"] .rules-loading-error{display:block}
+.rules-loading-error [role="alert"]{font-weight:700;color:#872033}
+.rules-loading-actions{display:flex;gap:10px 14px;flex-wrap:wrap;margin-block:12px 0} .rules-loading-actions a{min-height:44px}

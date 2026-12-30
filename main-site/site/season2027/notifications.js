@@ -37,7 +37,7 @@ if(root){
  }
  function refreshChrome(){const b=root.querySelector('#notification-refresh'),status=root.querySelector('#notification-status');if(b){b.textContent=refreshLabel();b.className=changed?'btn':'btn ghost';}if(status)status.textContent=statusText();}
  function render(){
-  root.hidden=false;root.setAttribute('aria-busy',String(pending));
+  root.hidden=false;root.setAttribute('aria-busy',String(pending));root.setAttribute('data-pkc-loading',String(pending&&!verified));
   if(!verified){
    const message=el('p',pending||issue===null?t('正在读取…','Loading…'):t(...messages[issue]),issue!==null&&!pending?'rc-notice warn':'muted');message.id='notification-status';message.setAttribute('role','status');root.replaceChildren(message);
    if(!pending&&issue!==null){if(issue==='login'||issue==='signin'){const a=el('a',t('登录账号中心','Sign in to your account'),'btn');a.href='/login';root.append(a);}root.append(makeRefresh(t('重试','Retry')));}
