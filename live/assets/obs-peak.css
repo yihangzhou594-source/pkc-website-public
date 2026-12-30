@@ -1,0 +1,121 @@
+.peak-scene {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fef4dc;
+  background: radial-gradient(ellipse at 50% 44%, #43331e 0%, transparent 42%),
+    linear-gradient(110deg, #102445 0%, #0c101c 45%, #0c101c 55%, #411722 100%);
+}
+.peak-brand {
+  position: absolute;
+  z-index: 2;
+  inset: 32px 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.peak-emblem { width: 68px; height: 68px; object-fit: contain; }
+.peak-title {
+  margin: 0;
+  font-size: 72px;
+  font-weight: 900;
+  letter-spacing: .22em;
+  padding-inline-start: .22em;
+  text-shadow: 0 3px 8px #000a;
+}
+.peak-pair { position: absolute; inset: 0; }
+.peak-wait {
+  position: absolute;
+  inset: 47% 80px auto;
+  text-align: center;
+  font-size: 52px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.peak-side {
+  --shift: -1050px;
+  --accent: #8bc4ff;
+  position: absolute;
+  inset: 158px auto 0 0;
+  width: 51%;
+  overflow: hidden;
+}
+.peak-red { --shift: 1050px; --accent: #ffadb7; inset-inline: auto 0; }
+.peak-portrait {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  mask-image: linear-gradient(to right, #000 72%, transparent 100%);
+}
+.peak-red .peak-portrait { mask-image: linear-gradient(to left, #000 72%, transparent 100%); }
+.peak-side::after {
+  content: "";
+  position: absolute;
+  inset: 24% 0 0;
+  background: linear-gradient(transparent 28%, #070910a8 66%, #070910 96%);
+  pointer-events: none;
+}
+.peak-info {
+  position: absolute;
+  z-index: 1;
+  inset: auto 180px 74px 75px;
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  text-shadow: 0 2px 8px #000d;
+}
+.peak-red .peak-info { inset-inline: 180px 75px; justify-items: end; text-align: right; }
+.peak-team { color: var(--accent); font-size: 32px; font-weight: 800; }
+.peak-hero { margin: 0; font-size: 74px; line-height: 1.05; }
+.peak-player { font-size: 36px; }
+.peak-info :is(.peak-team, .peak-hero, .peak-player) {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.peak-info > :empty { display: none; }
+.peak-spell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 3px 16px;
+  color: var(--accent);
+  font-size: 25px;
+}
+.peak-spell-icon { width: 42px; height: 42px; border-radius: 50%; }
+.peak-center {
+  position: absolute;
+  inset: auto 50% 82px auto;
+  transform: translateX(50%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: 310px;
+  filter: drop-shadow(0 4px 9px #000b);
+}
+.peak-vs { color: #e2b975; font-size: 92px; font-style: italic; font-weight: 900; }
+.peak-lane-icon { width: 74px; height: 74px; object-fit: contain; }
+.peak-lane { font-size: 52px; letter-spacing: .09em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .peak-pair.peak-exit { animation: peak-fade 420ms ease both; }
+  .peak-enter .peak-portrait { animation: peak-portrait-in 780ms 80ms cubic-bezier(.2,.7,.25,1) both; }
+  .peak-enter .peak-info { animation: peak-rise 410ms 210ms ease-out both; }
+  .peak-enter .peak-spell { animation: peak-rise 430ms 140ms ease-out both; }
+  .peak-enter .peak-lane { animation: peak-rise 640ms 160ms ease-out both; }
+  .peak-enter .peak-lane-icon { animation: peak-icon-in 600ms 100ms ease-out both; }
+}
+@keyframes peak-fade { to { opacity: 0; } }
+@keyframes peak-portrait-in {
+  from { opacity: 0; transform: translateX(var(--shift)); }
+  35% { opacity: 1; }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes peak-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes peak-icon-in { from { opacity: 0; transform: translateY(22px) scale(1.85); } }

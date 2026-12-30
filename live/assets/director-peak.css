@@ -1,0 +1,22 @@
+.pk .peak-lineup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 12px;
+}
+.pk .peak-lineup fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #a1acc340;
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+}
+.pk .peak-lane-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.pk .peak-lane-fields strong { grid-column: 1 / -1; font-size: .8rem; }
+.pk .peak-lineup :is(input, select) { width: 100%; min-width: 0; }
+.pk .peak-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

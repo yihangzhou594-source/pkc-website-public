@@ -1,0 +1,145 @@
+
+:root{color-scheme:light;--bg:#f6f8fb;--ink:#101b2c;--muted:#667489;--red:#d72c42;--line:#dfe5ec}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}a{color:#2465c4;text-decoration-thickness:1px;text-underline-offset:3px}a:focus-visible{outline:3px solid #2465c4;outline-offset:4px;border-radius:3px}.wrap{max-width:1150px;margin:auto;padding:0 24px}
+header{background:white;border-bottom:1px solid var(--line)}.nav{display:flex;align-items:center;gap:24px;padding-block:18px}.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;text-decoration:none;white-space:nowrap}.brand img{width:42px;height:42px;object-fit:contain}.brand small{display:none}nav{display:flex;align-items:center;justify-content:flex-end;gap:18px;flex-wrap:wrap;flex:1;font-size:14px}nav a{text-decoration:none;color:var(--ink);font-weight:650}.hero{margin:30px 0 20px;padding:32px 36px;background:linear-gradient(118deg,#111e32,#1c3c67);color:white;border-radius:0}.hero h1{font-size:clamp(28px,5vw,45px);line-height:1.2;margin:8px 0 10px}.hero p{margin:0}.kicker{color:#d4af60;font-size:12px;letter-spacing:.16em;font-weight:700}
+.card{background:white;border:1px solid var(--line);border-radius:0;padding:24px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}.metric{background:#f6f8fb;border-radius:0;padding:17px}.metric b{display:block;font-size:23px;line-height:1.3}.metric small{color:var(--muted)}h2{font-size:23px;margin:0 0 16px}h3{font-size:17px;margin:0}.status{border:1px solid #dfbe7a;background:#fff6de;color:#6a4a14;border-radius:0;padding:14px 18px;margin:16px 0}.status strong{display:block;font-size:18px}.btn{background:var(--red);color:#fff;border:1px solid var(--red);border-radius:0;display:inline-block;text-decoration:none;padding:10px 15px;font-weight:700}.ghost{background:white;color:var(--red)}.list{padding-left:22px}.list li{margin:6px 0}.doc{display:flex;flex-wrap:wrap;gap:12px;padding:14px 0;border-top:1px solid var(--line);align-items:center;justify-content:space-between}.doc:first-of-type{border-top:0}.muted{color:var(--muted)}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;min-width:550px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);background:#f6f8fb}footer{font-size:13px;color:var(--muted);padding-block:24px!important}footer a{margin-left:10px}
+@media(max-width:700px){.wrap{padding-inline:14px}.nav{display:block}.brand{margin-bottom:12px}nav{justify-content:flex-start;gap:8px 14px}nav a{font-size:13px}.hero{margin-top:16px;padding:23px}.card{padding:17px}.doc{align-items:flex-start}.btn{padding:8px 12px}} 
+
+nav .oa-entry{color:white;min-block-size:44px;display:inline-flex;align-items:center;white-space:nowrap}nav .oa-entry:focus-visible{outline:3px solid #2465c4;outline-offset:3px}
+nav a[aria-current="page"]{box-shadow:inset 0 -2px #d72c42;border-bottom:1px solid #b58a3b}
+nav a{min-height:44px;display:inline-flex;align-items:center}
+.metric{border:1px solid var(--line)}
+.participation-commitment{border:1px solid #b8c3d0;background:#fff}.participation-commitment h2{color:var(--ink)}
+.participation-commitment p{margin-block:8px}
+/* Use the same Latin font as the original homepage and native CJK fallbacks. */
+@font-face{
+ font-family:geistSans;src:url("/_next/static/media/geist_latin-s.p.09~u27dqhyhd6.woff2") format("woff2");
+ font-display:swap;font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212
+}
+:root{
+ --pkc-sans:geistSans,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans CJK TC",system-ui,sans-serif;
+ --pkc-display:Georgia,"Noto Serif SC","Songti SC","Microsoft YaHei",serif;
+ --pkc-title:clamp(1.4rem,1.14rem + 1.05vw,1.75rem);
+ --pkc-section:1.2rem;
+ --pkc-ui:.8125rem;
+}
+body{font-family:var(--pkc-sans);font-size:1rem;line-height:1.55}
+.hero{margin-block:1.25rem 1rem;padding:1.4rem 1.7rem}
+.hero h1{font-family:var(--pkc-display);font-size:var(--pkc-title);font-weight:600;line-height:1.24;letter-spacing:-.02em;margin:.35rem 0 .45rem}
+.hero p:not(.kicker){font-size:.9375rem;line-height:1.55}
+.kicker{font-size:.6875rem;letter-spacing:.12em}
+h2{font-size:var(--pkc-section);line-height:1.35;font-weight:650;margin-bottom:.75rem}
+h3,.status strong{font-size:1rem;line-height:1.4;font-weight:650}
+.metric b{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.metric small,footer,nav a{font-size:var(--pkc-ui)}
+nav a{font-weight:650}
+.btn,button,select{font-family:inherit}
+.btn{font-size:var(--pkc-ui);font-weight:750;line-height:1.45;min-block-size:44px;padding:.65rem .9rem}
+button,input,textarea,select{max-width:100%;font-family:inherit}
+input:not([type=checkbox]),textarea,select{min-block-size:44px;font-size:1rem}
+.card{padding:1.15rem;margin-block:.85rem}
+@media(max-width:43.75em){
+ .hero{padding:1.15rem;margin-top:1rem}
+ .card{padding:1rem}
+ .nav{padding-block:.8rem}
+ nav{gap:.25rem .85rem}
+}
+
+.lang-row{margin:.75rem 0 0}
+[data-language-toggle]{cursor:pointer;min-block-size:40px}
+
+/* One link per document; the label and whitespace share the hit area. */
+.doc-download{min-block-size:64px;padding:12px 10px;color:var(--ink);text-decoration:none;gap:8px 16px}
+.doc-download:first-of-type{border-top:1px solid var(--line)}
+.doc-download>div{flex:1 1 220px;min-width:0}
+.doc-download .doc-action{font-size:.8125rem;font-weight:650;color:#a81931;white-space:nowrap}
+.doc-download:hover{background:#f6f8fb}
+.doc-download:focus-visible{outline-offset:-2px}
+@media(max-width:43.75em){.doc-download{padding-inline:4px}}
+
+/* Present the four registration facts as a single information strip, not nested cards. */
+.registration-facts{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-block:1px solid var(--line);margin-block:.75rem}
+.registration-facts .metric{background:transparent;border:0;border-inline-end:1px solid var(--line);padding:.7rem .85rem}
+.registration-facts .metric:last-child{border-inline-end:0}
+.pkc-season .card>.list{list-style:disc;padding-inline-start:1.35rem}
+@media(max-width:43.75em){
+ .registration-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .registration-facts .metric:nth-child(2){border-inline-end:0}
+ .registration-facts .metric:nth-child(-n+2){border-block-end:1px solid var(--line)}
+}
+
+/* Auth prompts appear only after the session check; CSS button display cannot override hidden. */
+[data-registration-signin][hidden],[data-prediction-login][hidden]{display:none!important}
+
+/* Shared public-page polish: compact, readable footers and consistent touch targets.
+   The legacy exported stylesheet makes direct footer spans independent flex items. */
+body:has(> main.pkc-season) > footer.wrap{
+ display:block;min-height:0;max-width:1102px;margin:1.25rem auto 0;padding:1.15rem 1.7rem!important;
+ font-family:var(--pkc-sans,system-ui,sans-serif);font-size:.8125rem;line-height:1.6;overflow-wrap:anywhere
+}
+body:has(> main.pkc-season) > footer.wrap a{display:inline-flex;align-items:center;min-height:44px;margin:.3rem 0 0}
+body:has(> main.pkc-season) > footer.wrap > span{display:inline}
+body:has(> main.pkc-season) > footer.wrap > br{display:initial}
+.pkc-season :is(.btn,.button,summary):focus-visible{outline:3px solid #2465c4;outline-offset:3px}
+.pkc-season :is(.card,.status) p:last-child{margin-bottom:0}
+.pkc-season .status{line-height:1.55}
+.pkc-season .scroll:focus-visible{outline:2px solid #2465c4;outline-offset:3px}
+.pkc-season .chart-detail summary{min-height:44px;display:flex;align-items:center;gap:.4rem}
+.pkc-season .chart-detail summary:before{content:"▸";color:#526176}
+.pkc-season .chart-detail[open] summary:before{content:"▾"}
+/* Archive selection has one destination per card, so its full surface can be clicked. */
+.pkc-season .grid>article.card:has(> a[href^="/history/"]){position:relative;margin:0}
+.pkc-season .grid>article.card:has(> a[href^="/history/"]):hover{background:#f8fafc;border-color:#a8b6c5}
+.pkc-season .grid>article.card:has(> a[href^="/history/"]):focus-within{outline:3px solid #2465c4;outline-offset:2px}
+.pkc-season .grid>article.card>a[href^="/history/"]{position:static}.pkc-season .grid>article.card>a[href^="/history/"]::after{content:"";position:absolute;inset:0;z-index:1}
+.pkc-legal-document{max-width:80ch}
+.pkc-legal-document p{line-height:1.7}
+.pkc-legal-document h3:not(:first-of-type){margin-top:1.35rem}
+.pkc-season:has(.pkc-legal-document)>p:has(a[href="#traditional"]){display:flex;align-items:center;gap:.5rem}
+.pkc-season:has(.pkc-legal-document)>p:has(a[href="#traditional"]) a{display:inline-flex;align-items:center;min-height:44px;padding:.15rem .8rem;border:1px solid #dfe5ec;background:white;text-decoration:none}
+@media(max-width:43.75em){
+ body:has(> main.pkc-season)>footer.wrap{margin:1rem 14px 0;padding:1rem!important}
+ .pkc-season .metric{padding:.7rem .85rem}
+ .pkc-season .card>.grid:not(.registration-facts){gap:.55rem}
+ .pkc-season .btn{min-height:48px}
+}
+
+[data-official-standings] .table-scroll{max-width:100%;overflow-x:auto}[data-official-standings] .table-scroll:focus-visible{outline:2px solid currentColor;outline-offset:3px}[data-official-standings] table{min-width:420px;width:100%;border-collapse:collapse}[data-official-standings] th,[data-official-standings] td{padding:.6rem;text-align:left;border-bottom:1px solid var(--line)}
+
+/* A confirmed live opening is visually distinct from closed or unavailable. */
+.pkc-season .status[data-event-state="open"]{background:#e8f4ed;border-color:#94b7a3;color:#205c4b}
+.pkc-season .status[data-event-state="loading"]{background:#f6f8fb;border-color:#dfe5ec;color:#526176}
+
+.registration-actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
+@media(max-width:44em){.registration-actions .btn{flex:1 1 15rem;text-align:center;min-height:48px}}
+
+/* Separate top-level business modules; keep inner fields, lists and tables compact. */
+.pkc-season:has(>.participation-commitment)>section.card,
+.pkc-season:has(>.predictions-timeline)>section.card,
+.pkc-season.shop-shell>section.card,
+.pkc-season.rc>#registration-center>.card,
+.pkc-season.rc>section.card{margin-block:clamp(1.5rem,2.5vw,2rem)}
+.pkc-season:has(>.participation-commitment)>section.card:first-of-type,
+.pkc-season:has(>.predictions-timeline)>section.card:first-of-type{margin-block-start:clamp(1.25rem,2vw,1.75rem)}
+@media(max-width:700px){
+ .pkc-season:has(>.participation-commitment)>section.card,
+ .pkc-season:has(>.predictions-timeline)>section.card,
+ .pkc-season.shop-shell>section.card,
+ .pkc-season.rc>#registration-center>.card,
+ .pkc-season.rc>section.card{margin-block:1.25rem}
+}
+/* Recruitment feedback is local to the clicked row, not a distant page notice. */
+.rc-join-feedback{display:block;margin-top:6px;font-size:.875rem;line-height:1.4;color:#315b4b;overflow-wrap:anywhere}
+.rc-join-feedback.is-error{color:#963b42}
+#join-team-directory .rc-list li>.btn{white-space:normal;max-width:42%;min-width:0;text-align:center}
+@media(max-width:600px){#join-team-directory .rc-list li{flex-wrap:wrap}#join-team-directory .rc-list li>.btn{max-width:100%}}
+
+/* Public schedule and results: stable, explicit retry and scannable match rows. */
+.public-schedule-actions{margin:0 0 1rem}
+[data-schedule-refresh],[data-standings-refresh]{min-height:44px}
+:is([data-schedule-refresh],[data-standings-refresh]):focus-visible{outline:3px solid #2465c4;outline-offset:3px}
+:is([data-schedule-refresh],[data-standings-refresh]):disabled{opacity:.65;cursor:wait}
+[data-spring-matches] .doc{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;overflow-wrap:anywhere}
+[data-spring-matches] .schedule-match-time{display:block;font-variant-numeric:tabular-nums;color:#364c62;font-weight:650;margin-bottom:.35rem}
+[data-spring-matches] .doc p{margin:.35rem 0 0}
+[data-official-standings] [data-standings-refresh]{margin:.6rem 0 .9rem}

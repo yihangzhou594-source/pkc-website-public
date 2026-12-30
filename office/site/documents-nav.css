@@ -1,0 +1,10 @@
+/* Match the existing tournament site, without editing the exported Next bundle. */
+.site-header nav > .office-nav-entry{font-weight:750;white-space:nowrap;color:var(--ink)}
+.mobile-nav .office-nav-entry{font-weight:750;color:var(--ink);background:#edf4f2}
+.hero-actions{flex-wrap:wrap}
+.hero-actions .office-hero-entry{display:inline-flex;align-items:center;justify-content:center;min-height:44px; padding:.75rem 1.1rem;border:1px solid #17334e;background:#fff;color:#153047;text-decoration:none;font-weight:750;border-radius:4px;text-align:center;max-width:100%}
+.hero-actions .office-hero-entry:hover{background:#e9f1ef;color:#153047}
+.office-nav-entry:focus-visible,.office-hero-entry:focus-visible{outline:3px solid #a77e32;outline-offset:3px}
+@media(max-width:390px){.hero-actions .office-hero-entry{min-width:0}}
+
+.hero .office-entry-note{margin:.6rem 0 0;font-size:.82rem;line-height:1.5;color:#425b73;max-width:34rem}

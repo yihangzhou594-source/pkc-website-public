@@ -1,0 +1,31 @@
+[hidden]{display:none!important}
+.rules-layout{display:grid;grid-template-columns:minmax(230px,28%) minmax(0,1fr);gap:20px;align-items:start}
+.rules-sidebar{position:sticky;top:12px;border:1px solid var(--line);background:#fff}
+.rules-sidebar summary{padding:12px 14px;font-weight:750;cursor:pointer;background:#111e32;color:#fff}
+.rules-sidebar-body{max-height:calc(100dvh - 72px);overflow:auto;padding:12px;scrollbar-gutter:stable}
+.rules-sidebar label,.rules-sidebar input{display:block;width:100%;font:inherit}
+.rules-sidebar input{padding:8px;border:1px solid #667489;background:white;color:var(--ink);margin:5px 0 10px}
+.rules-index,.rules-index ul,#rules-results{margin:0;padding-left:12px;list-style:none}
+.rules-index{padding-left:0}
+.rules-index a,#rules-results a{display:block;padding:5px 5px 5px 8px;text-decoration:none;line-height:1.4;font-size:.88rem;color:var(--ink)}
+.rules-index>li>a{font-weight:750}.rules-index ul ul ul a{color:var(--muted)}
+.rules-index a[aria-current=location]{background:#fff5ec;font-weight:750;color:#872033}
+.rules-actions{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin:12px 0 18px}
+.rules-body{background:#fff;min-width:0;border:1px solid var(--line);padding:clamp(15px,3vw,36px);overflow-wrap:anywhere}
+.rules-body h2{margin-top:2rem;padding:10px 0;border-bottom:2px solid var(--line)}
+.rules-body h2:first-child{margin-top:0}.rules-body h3{margin-top:1.75rem}.rules-body p{margin:14px 0}
+.rules-body [id]{scroll-margin-top:18px}.rules-body [id]:target{background:#fff6e9;outline:1px solid #b58a3b}
+.rules-body .rule-table{overflow:auto;margin-block:12px}.rules-body table{min-width:520px}
+.rules-top{text-align:right}
+@media(max-width:760px){
+ .rules-layout{display:block}.rules-sidebar{position:relative;top:0;margin-bottom:16px}
+ .rules-sidebar-body{max-height:52dvh}.rules-index a,#rules-results a{padding-block:10px}
+ .rules-actions .btn{min-height:44px}.rules-body table{min-width:440px}
+}
+@media print{header,.rules-sidebar,.rules-actions,.rules-top{display:none}.rules-layout{display:block}.rules-body{border:0;padding:0}}
+
+.rules-body h2{font-size:var(--pkc-section);line-height:1.4}
+.rules-body h3{font-size:1.05rem}
+.rules-body p{line-height:1.68}
+.rules-index a,#rules-results a{font-size:.875rem}
+.rules-sidebar-body{padding:.65rem .75rem}

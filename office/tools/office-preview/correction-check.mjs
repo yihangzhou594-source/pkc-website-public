@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import {createDatabase,fixtureConfirmedRpc as rpc,match} from "./database.mjs";
+import {setup,rehearse,users} from "./operations.mjs";
+const db=await createDatabase();
+try{
+ await setup(db);await rehearse(db);
+ const call=(i,action,p={})=>rpc(db,users[i-1].id,"ops:"+action,{match,...p});
+ const view=()=>call(1,"view");
+ const act=async(i,a,data)=>call(i,a,{version:(await view()).version,data});
+ const sig=async()=>{await act(3,"sign",{side:"A"});await act(4,"sign",{side:"B"})};
+ await sig();
+ const a=await view();
+ const data={player:"A1",kind:"补件",reason:"证明材料需重新审核",confirmed:"确认更正"};
+ await assert.rejects(act(3,"correctEligibility",data));
+ await assert.rejects(act(16,"correctEligibility",data));
+ await assert.rejects(act(1,"correctEligibility",{...data,confirmed:"其他"}));
+ await assert.rejects(act(1,"correctEligibility",{...data,reason:""}));
+ await act(1,"correctEligibility",data);
+ const b=await view();
+ assert.equal(b.eligible.A1,"补件");assert.equal(b.checked.A1,undefined);assert.equal(b.lines.A,undefined);assert.equal(b.signed.length,0);
+ await assert.rejects(call(1,"correctEligibility",{version:a.version,data:{...data,player:"B1"}}));
+ await assert.rejects(act(3,"sign",{side:"A"}));
+ await act(16,"eligibility",{player:"A1",kind:"通过"});
+ await act(15,"verify",{player:"A1",kind:"私密Zoom",value:"本人及赛宝一致"});
+ await act(15,"line",{side:"A",line:["A1","A2","A3","A4","A5"]});
+ await sig();
+ const c={player:"B1",kind:"私密Zoom",reason:"核验后发现账号不一致",confirmed:"确认更正"};
+ await assert.rejects(act(16,"correctVerification",c));await act(15,"correctVerification",c);
+ const d=await view();
+ assert.equal(d.checked.B1,"未通过");assert.equal(d.lines.B,undefined);assert.deepEqual(d.signed,[]);
+ const rows=(await db.query("select action,data from pkc_documents_private.op_log where action in ('correctEligibility','correctVerification') order by rev")).rows;
+ assert.equal(rows.length,2);assert.equal(rows[0].data.previous,"通过");assert.equal(rows[1].data.previous,"本人及赛宝一致");
+ assert.equal(d.games.length,0);
+ console.log("PASS chair-only eligibility correction, assigned-referee identity correction, stale version rejection, cleared lineups + signatures, permanent audit");
+}finally{await db.close()}

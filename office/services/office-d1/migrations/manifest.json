@@ -1,0 +1,94 @@
+{
+  "baseline_commit": "09724657a7f877b278a448ed3f48adfea4c73f63",
+  "baseline_schema_sha256_lf": "bb61d940f3e7957f331ba6370c73a5c7a9f4201b5cea0570d2d2904716186ebd",
+  "migrations": [
+    {
+      "file": "002-doc-extensions.sql",
+      "sha256_lf": "59930a5a0b7cc9fd4ac0a0462c4c3b1e9c2e8ab99e27fbbd8759f05aff0e6fec"
+    },
+    {
+      "file": "002-phase2-control.sql",
+      "sha256_lf": "80e743c43cf9f60476cce8b8d1bb23e6b39a77f8fb86333e5e9976b5a345330a"
+    },
+    {
+      "file": "003-operations.sql",
+      "sha256_lf": "6745d0e3e3cbbb1492fecc1baaa4aefb115660f66d09d7ac76a1115ad85efba3"
+    },
+    {
+      "file": "004-adjudication.sql",
+      "sha256_lf": "215531889307d43fcae339267cce09f2750daa9d61417f5cfd7e5df2dd7689a3"
+    },
+    {
+      "file": "005-staff-cases.sql",
+      "sha256_lf": "6330a2b444bebc294f98db2824c2c1970dc4b10a594190cd512df51dcf96729d"
+    },
+    {
+      "file": "006-event.sql",
+      "sha256_lf": "daa5a684965ddbdaa3e7dd0ecdee0cee3d29546af71786df285ae2e9cdc38ce1"
+    },
+    {
+      "file": "007-cards.sql",
+      "sha256_lf": "e6766d94d948894beecb7bf4012441ebf3e3d27a5cdec9c20b16b98d3ba152b0"
+    },
+    {
+      "file": "008-card-delivery.sql",
+      "sha256_lf": "3d86f3e3bc69d728665ef723ddc450c308abb9a9996035f80fac11b2181c3d00"
+    },
+    {
+      "file": "009-predictions.sql",
+      "sha256_lf": "c5846ed54294970f987ba348f2d7e79847cafdd5fd1593b7762b228eec629e36"
+    },
+    {
+      "file": "010-main-bridge.sql",
+      "sha256_lf": "71872ee79c8e0ec3c26500fcefbd1721eba17ad0cd34f024f48aa6695da3d7fd"
+    },
+    {
+      "file": "011-dual-identity.sql",
+      "sha256_lf": "1df1e10ff21b89117403ad7f7a92d18ddffc3491fccabbf3828deb9cc96472c6"
+    },
+    {
+      "file": "012-points-awards.sql",
+      "sha256_lf": "e3e6842a81661fb93e339854c524c8db39f9fd56e33c61f2b7878f945dabe38c"
+    },
+    {
+      "file": "013-accepted-roster.sql",
+      "sha256_lf": "d903d2baa833ddb4aeccafab3b8691c477a7b83a201779eb35d0862c3ca73f7e"
+    },
+    {
+      "file": "014-schedule-policy.sql",
+      "sha256_lf": "63e3329fb995ccefbbd4d6fbc90801afa8c75a0cf6cfaea504c68d6be5d0befd"
+    },
+    {
+      "file": "016-official-results.sql",
+      "sha256_lf": "507bb39e6f9979b4cb60fffce658625e5e52311ecf5276d1c6e9050e3abdc4a7"
+    },
+    {
+      "file": "017-formal-rulings.sql",
+      "sha256_lf": "f5fd3c55e797ceb632f87041fa7a266dc48a35bc47c1dabc7343fdaef955afcd"
+    },
+    {
+      "file": "018-notification-receipts.sql",
+      "sha256_lf": "4071a03be00f12987e5481f13f0136fb43599a1040031c4a8fa887012693657b"
+    },
+    {
+      "file": "019-season-lifecycle.sql",
+      "sha256_lf": "025f22cd68e17fa9842a11e10bfbeb825ded7a6c14463655fe7ab83afe5bec73"
+    },
+    {
+      "sha256_lf": "375b497dfd94e10778ab2b48c35998c222fe6a577aaa06844f5c2bf46309c0c7",
+      "file": "020-team-participation-freezes.sql"
+    },
+    {
+      "file": "021-season-initialization.sql",
+      "sha256_lf": "aa5efb84fa5280972b027a85d96fa40cea71b962b420923e7cdf072846f36faf"
+    },
+    {
+      "sha256_lf": "e580bcf823c19e9193ead1fbdfbfb3f1f71471bd522e83eee35236923650c4c7",
+      "file": "022-card-review-workflow.sql"
+    },
+    {
+      "file": "023-account-closure.sql",
+      "sha256_lf": "fc4e2ba0542a09ced2089a16a528152664673296121d2f565732dbb231c48381"
+    }
+  ]
+}

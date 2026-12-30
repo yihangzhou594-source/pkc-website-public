@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createDatabase,fixtureConfirmedRpc as rpc,match} from './database.mjs'
+import {setup,users} from './operations.mjs'
+test('双队签到、换人、纪律及授权边界',async t=>{
+ const db=await createDatabase()
+ t.after(()=>db.close())
+ await setup(db)
+ const call=(i,a,p={})=>rpc(db,users[i-1].id,'ops:'+a,{match,...p})
+ let version=0
+ const act=async(i,a,data={})=>{version=(await call(i,a,{data,version})).version}
+ const no=(...args)=>assert.rejects(act(...args))
+ const view=i=>call(i,'view')
+ const tiers=await db.query("select pkc_documents_private.op_delay(n*interval '1 sec') as tier from unnest(array[300,301,899,900,1799,1800]) n")
+ assert.deepEqual(tiers.rows.map(r=>r.tier),['超时，普通改期关闭','超时，普通改期关闭','超时，普通改期关闭','首局扣 5 Ban','首局扣 5 Ban','核查弃权条件'])
+ const before=await db.query('select * from tournament_matches')
+ const summary=async()=> (await db.query('select pkc_ops_public() as s')).rows[0].s
+ await assert.rejects(view(19));await assert.rejects(view(20))
+ await assert.rejects(call(3,'view',{match:'30000000-0000-4000-8000-000000000020'}))
+ await assert.rejects(db.transaction(tx=>tx.exec('set local role anon;select * from pkc_documents_private.op_log')))
+ await act(1,'assign',{value:'替代'})
+ await no(15,'arrive',{side:'A'})
+ await act(1,'assign',{value:'裁判'})
+ await no(16,'eligibility',{player:'A1',kind:'通过'})
+ const players={A:[3,5,6,7,8,10],B:[4,9,11,12,13]}
+ const check=async(side,n)=>{
+  const player=side+(n+1),i=players[side][n]
+  await act(i,'consent',{kind:'报名',value:'同意'})
+  await no(16,'eligibility',{player,kind:'通过'})
+  await act(i,'consent',{kind:'证件',value:'同意'})
+  await act(16,'eligibility',{player,kind:'通过'})
+  await act(15,'verify',{player,kind:'私密Zoom',value:'本人及赛宝一致'})
+ }
+ const line=side=>[1,2,3,4,5].map(i=>side+i)
+ for(const side of ['A','B']){
+  await act(15,'arrive',{side});await no(15,'arrive',{side})
+  for(let i=0;i<5;i++)await check(side,i)
+  await act(15,'line',{side,line:line(side)})
+ }
+ assert.deepEqual((await view(5)).roster,['A1','A2','A3','A4','A5','A6'])
+ assert.equal((await view(3)).checked,'本人及赛宝一致')
+ for(const i of [3,4,5]){assert.equal((await view(i)).history,undefined);assert.deepEqual(await call(i,'staffList'),[])}
+ assert((await view(15)).history.length>0)
+ await no(15,'line',{side:'A',line:line('B')})
+ await no(3,'sign',{side:'B'});await no(5,'sign',{side:'A'})
+ await act(3,'sign',{side:'A'});await no(3,'sign',{side:'A'})
+ await assert.rejects(call(4,'sign',{version:version-1,data:{side:'B'}}))
+ await act(4,'sign',{side:'B'})
+ await no(15,'checkin')
+ await act(15,'brief',{kind:'无巅峰',room:'线上房间已核对',basis:'无',value:'12345678'})
+ await act(15,'checkin')
+ await act(15,'start')
+ await act(15,'record',{kind:'提醒',value:'设备'})
+ assert.equal((await view(1)).pending,undefined)
+ await act(15,'pause',{kind:'网络',side:'A'})
+ await no(15,'finish',{side:'A'})
+ await act(15,'resume')
+ for(const kind of ['掉线','重赛','BP重置','值班'])await act(15,'record',{kind,value:'现场记录'})
+ await act(15,'finish',{side:'A'})
+ const sub={side:'A',line:['A6',...line('A').slice(1)],value:'已通知换人'}
+ await no(15,'line',sub);await check('A',5);await act(15,'line',sub)
+ await no(15,'start');await act(3,'sign',{side:'A'});await no(15,'start');await act(4,'sign',{side:'B'})
+ await act(15,'penalty',{side:'B',event:'E1',basis:'8.5',value:'本场',kind:'黄牌'})
+ await no(1,'approve');assert.equal((await view(1)).version,version)
+ assert.equal((await view(4)).notices.length,0)
+ await act(2,'review');await act(1,'approve');await no(2,'deliver');await act(1,'deliver')
+ assert.deepEqual(await summary(),[])
+ await act(3,'ack',{side:'A',event:'0'});await no(3,'ack',{side:'A',event:'0'})
+ await no(4,'publish',{event:'0'});await act(1,'publish',{event:'0'})
+ assert.deepEqual(Object.keys((await summary())[0]).sort(),['at_time','kind','match_code','rev','side'])
+ await no(15,'archive')
+ for(let n=0;n<2;n++){await act(15,'start');await act(15,'finish',{side:'A'})}
+ await act(15,'archive');await no(15,'start')
+ await act(16,'delete',{value:'存储链接副本备份缓存已检查'})
+ await no(16,'recheck',{value:'通过'});await act(2,'recheck',{value:'通过'})
+ assert.deepEqual((await db.query('select * from tournament_matches')).rows,before.rows)
+ let c=await call(3,'staffReport',{version,data:{subject:'复核',facts:'未申报利益冲突'}})
+ const step=async(i,a,data={})=>{c=await call(i,'staff'+a,{case:c.id,version:c.version,data})}
+ assert.deepEqual(await call(2,'staffList'),[])
+ await step(1,'Assign',{value:'委员'})
+ await step(18,'Notify',{facts:'未回避',basis:'第十六条'})
+ assert.deepEqual(await call(3,'staffList'),[])
+ assert.equal((await call(2,'staffList'))[0].history,null)
+ const proposal={kind:'书面警告',value:'强制回避'}
+ await assert.rejects(step(18,'Propose',proposal))
+ await step(2,'Statement',{value:'已说明'})
+ for(let i=0;i<2;i++){
+  await step(18,'Propose',proposal)
+  await assert.rejects(step(2,'Vote',{value:'同意'}))
+  await step(18,'Vote',{value:'同意'});await assert.rejects(step(1,'Deliver'))
+  await step(1,'Vote',{value:'同意'});await step(1,'Deliver')
+  if(i===0)await step(2,'Appeal',{value:'请求复议'})
+  await assert.rejects(step(2,'Appeal',{value:'再次申请'}))
+ }
+ await step(1,'Archive')
+ assert.equal((await call(2,'staffList'))[0].state.final.kind,'书面警告')
+ assert.equal((await summary()).length,1)
+ await db.exec("update pkc_documents_private.op_binding set conflicts=array['裁判']")
+ await assert.rejects(view(1))
+})
+test('期限、回避、资料和程序隔离',async t=>{
+ const db=await createDatabase();t.after(()=>db.close());await setup(db)
+ const call=(i,a,p={})=>rpc(db,users[i-1].id,a,p)
+ const asOps=(i,a,p={})=>call(i,'ops:'+a,{match,...p})
+ const stage=async(i,kind,body)=>{
+  const doc=await call(i,'create',{kind,title:'合成表单',team_id:'20000000-0000-4000-8000-000000000001',match_id:match,body})
+  await call(i,'sign',{...doc,confirmed:true});return doc
+ }
+ const availability={'双周收集期':'2099-01-01','截止时间':'2098-12-28T12:00','本队可赛时段':'2099-01-01 20:00–23:00'}
+ await call(3,'send',await stage(3,'availability',availability))
+ await assert.rejects(call(3,'send',await stage(3,'availability',{...availability,'本队可赛时段':'2099-01-16 20:00–23:00'})),/双周/)
+ const doc=await stage(3,'report',{'约定开赛时间':'2099-01-01T20:00','比赛形式':'线上','比赛房间':'模拟'})
+ await call(3,'send',doc)
+ await db.query("update pkc_documents_private.receipts set due_at=now()-interval '1 second' where doc=$1",[doc.id])
+ await assert.rejects(call(4,'sign',doc),/签认期限/)
+ await assert.rejects(call(3,'create',{kind:'availability',title:'测试',team_id:'20000000-0000-4000-8000-000000000001',body:{attachments:[{name:'学生证.jpg'}]}}),/身份材料/)
+ await assert.rejects(asOps(3,'consent',{version:0,data:{kind:'报名',value:'同意',player:'B1'}}))
+ await assert.rejects(asOps(15,'arrive',{version:0,data:{side:'A'},actor:'替代'}))
+ await assert.rejects(asOps(15,'arrive',{version:0,data:{side:'B',kind:'不应出现'}}))
+ const events=await Promise.allSettled(['A','B'].map(side=>asOps(15,'arrive',{version:0,data:{side}})))
+ assert.equal(events.filter(r=>r.status==='fulfilled').length,1)
+ const c=await asOps(4,'staffReport',{version:1,data:{subject:'裁判',facts:'测试回避'}})
+ let version=c.version
+ const step=async(i,a,data={})=>{version=(await asOps(i,'staff'+a,{case:c.id,version,data})).version}
+ await step(1,'Assign',{value:'委员'})
+ await step(18,'Notify',{facts:'已告知拟认定事实',basis:'第十六条'})
+ const age=async key=>db.query("update pkc_documents_private.staff_file set state=jsonb_set(state,string_to_array($1,'.'),to_jsonb(now()-interval '25h')) where id=$2",[key,c.id])
+ await age('notified')
+ await assert.rejects(step(15,'Statement',{value:'超期'}))
+ await step(18,'Propose',{kind:'书面警告',value:'理由'})
+ for(const i of [1,2,18])await step(i,'Vote',{value:'同意'})
+ await age('decided')
+ await step(1,'Deliver')
+ assert.equal((await asOps(15,'staffList'))[0].state.notice.late,true)
+ await age('notice.at')
+ await assert.rejects(step(15,'Appeal',{value:'超期'}))
+ await step(1,'Archive')
+ await db.query('update teams set captain_id=$1 where captain_id=$2',[users[4].id,users[2].id])
+ await assert.rejects(asOps(15,'view'),/队长变更/)
+ await db.query('update teams set captain_id=$1 where captain_id=$2',[users[2].id,users[4].id])
+ await db.query('update preview_users set team_id=null where id=$1',[users[4].id])
+ await assert.rejects(asOps(15,'view'),/名单变更/)
+ const visible=await db.transaction(async tx=>{await tx.exec('set local role anon');return tx.query('select public.pkc_ops_public() as items')})
+ assert.deepEqual(visible.rows[0].items,[])
+ await assert.rejects(db.transaction(tx=>tx.exec('set local role authenticated;select * from pkc_documents_private.staff_file')))
+})

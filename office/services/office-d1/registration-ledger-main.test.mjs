@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const req=createRequire(import.meta.url);
+const {PGlite}=req(process.env.PKC_PGLITE_MODULE);
+const db=new PGlite();
+const ids=Array.from({length:130},(_,i)=>'11111111-1111-4111-8111-'+(i+1).toString(16).padStart(12,'0'));
+await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid $$; GRANT USAGE ON SCHEMA auth TO authenticated; GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated; CREATE TABLE public.site_accounts(user_id uuid PRIMARY KEY,nickname text NOT NULL); CREATE TABLE public.teams(id uuid PRIMARY KEY,name text NOT NULL,captain_id uuid NOT NULL); CREATE TABLE public.team_members(team_id uuid,user_id uuid,PRIMARY KEY(team_id,user_id));");
+for(const [i,u] of ids.entries())await db.query('INSERT INTO public.site_accounts VALUES($1,$2)',[u,'选手'+i]);
+await db.exec(await readFile(new URL('./registration-ledger-main.sql',import.meta.url),'utf8'));
+const role=async(r,uid,fn)=>{await db.exec('BEGIN');try{await db.exec('SET LOCAL ROLE '+r);await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[uid||'']);return await fn()}finally{await db.exec('ROLLBACK')}};
+const own=uid=>role('authenticated',uid,async()=> (await db.query('SELECT public.pkc_oa_registration_identity_v1() AS data')).rows[0].data);
+assert.equal(await own(ids[0]),null);
+await assert.rejects(role('anon',null,()=>db.query('SELECT public.pkc_oa_registration_identity_v1()')));
+const roster=ids.slice(0,5).map((user_id,i)=>({user_id,alias:'选手'+i}));
+const args=[ids[40],'该届队伍',ids[0],JSON.stringify(roster)];
+const record=(params=args)=>db.query('SELECT pkc_oa_enrollment.record_success($1,$2,$3,$4::jsonb) AS data',params);
+await assert.rejects(record());
+await db.exec("UPDATE pkc_oa_enrollment.season SET opened_at=now()-interval '1 hour' WHERE id='2027-spring'");
+await assert.rejects(role('authenticated',ids[0],()=>record()));
+await assert.rejects(record([ids[40],'该届队伍',ids[0],JSON.stringify(roster.slice(0,4))]));
+await assert.rejects(record([ids[40],'该届队伍',ids[0],JSON.stringify([...roster,roster[1]])]));
+await record();await record();
+const a=await own(ids[0]), b=await own(ids[1]);assert.equal(a.role,'captain');assert.equal(b.role,'member');assert.equal(a.team_id,ids[40]);assert.equal(a.season,'2027-spring');assert.equal(await own(ids[5]),null);
+assert.deepEqual(Object.keys(a).sort(),['alias','role','season','team_id','team_name'].sort());
+const visible=await role('authenticated',ids[1],async()=> (await db.query('SELECT user_id FROM pkc_oa_enrollment.accepted_members')).rows);assert.deepEqual(visible,[{user_id:ids[1]}]);
+await assert.rejects(record([ids[40],'该届队伍',ids[0],JSON.stringify([...roster.slice(0,4),{user_id:ids[5],alias:'替换'}])]));
+await assert.rejects(record([ids[41],'第二队',ids[1],JSON.stringify(roster)]));
+await db.query('INSERT INTO public.teams VALUES($1,$2,$3)',[ids[41],'本届明确报名队',ids[5]]);
+for(const u of ids.slice(5,11))await db.query('INSERT INTO public.team_members VALUES($1,$2)',[ids[41],u]);
+await assert.rejects(role('authenticated',ids[6],()=>db.query('SELECT public.pkc_2027_submit_team_registration($1,true)',[ids[41]])));
+await assert.rejects(role('authenticated',ids[5],()=>db.query('SELECT public.pkc_2027_submit_team_registration($1,false)',[ids[41]])));
+await assert.rejects(role('anon',null,()=>db.query('SELECT public.pkc_2027_submit_team_registration($1,true)',[ids[41]])));
+await db.exec('BEGIN; SET LOCAL ROLE authenticated');await db.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[ids[5]]);await db.query('SELECT public.pkc_2027_submit_team_registration($1,true)',[ids[41]]);await db.exec('COMMIT');
+assert.equal((await own(ids[5])).role,'captain');assert.equal((await own(ids[10])).role,'member');assert.equal(await own(ids[11]),null);
+for(let i=0;i<18;i++){
+ const roster=ids.slice(12+i*5,17+i*5).map((user_id,j)=>({user_id,alias:'队员'+j}));
+ // Unique opaque team UUIDs independent from registered subjects.
+ const tid='22222222-2222-4222-8222-'+i.toString(16).padStart(12,'0');
+ await record([tid,'容量测试队'+i,roster[0].user_id,JSON.stringify(roster)]);
+}
+const extra=ids.slice(102,107).map((user_id,j)=>({user_id,alias:'额外队员'+j}));
+await assert.rejects(record(['22222222-2222-4222-8222-000000000099','第21队',extra[0].user_id,JSON.stringify(extra)]));
+assert.equal(Number((await db.query("SELECT count(*) c FROM pkc_oa_enrollment.accepted_teams")).rows[0].c),20);
+await db.close();console.log('Main registration ledger: closed by default, 5+1, locked success, same-account RLS, no anonymous/write access passed');

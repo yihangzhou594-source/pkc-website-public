@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {registrationProgress,registrationStepStatus} from '../site/season2027/registration-wizard.js';
+const base={season:{archived:false},open:true,application:{state:'not_started'},review:null,lobby:null};
+const progress=patch=>registrationProgress({...base,...patch});
+test('three-stage guidance follows verified state, not synthetic eligibility gates',()=>{
+ assert.equal(progress({}).key,'fill');
+ assert.equal(progress({application:{state:'pending'},cardStatusConfirmed:true,cardStatus:{case:null}}).key,'upload');
+ assert.equal(progress({application:{state:'pending'},cardStatusConfirmed:true,cardStatus:{case:{state:'ready',decision:null}}}).key,'review');
+ assert.equal(progress({application:{state:'pending'},cardStatusConfirmed:true,cardStatus:{case:{state:'ready',decision:'returned'}}}).key,'returned');
+ assert.equal(progress({application:{state:'pending'},cardStatusConfirmed:false}).key,'unavailable');
+ assert.equal(progress({application:{state:'returned'}}).key,'returned');
+ const approved={application:{state:'approved'},review:{state:'no_team'},lobby:{own:null,teams:[]}};
+ assert.equal(progress(approved).step,2);assert.equal(progress({...approved,lobby:{own:null,teams:[{request_pending:true}]}}).key,'awaitTeam');
+ const member={...approved,lobby:{own:{captain:false}},review:{role:'member',can_confirm:true,state:'incomplete'}};
+ assert.equal(progress(member).key,'confirm');assert.equal(registrationStepStatus(progress(member),2),'teamManaged');assert.equal(registrationStepStatus(progress(member),3),'active');assert.equal(progress({...member,review:{...member.review,confirmed_at:'fixture'}}).key,'member');
+ const captain={...approved,lobby:{own:{captain:true}},review:{role:'captain',confirmed_at:'fixture',state:'incomplete'}};
+ assert.equal(progress(captain).key,'recruit');assert.equal(registrationStepStatus(progress(captain),2),'teamManaged');assert.equal(progress({...captain,review:{...captain.review,state:'ready'}}).step,3);
+ const accepted={application:{state:'approved'},review:{state:'accepted'},lobby:null};assert.equal(progress(accepted).key,'registered');assert.equal(progress({...accepted,review:{state:'accepted',team_status:'withdrawn'}}).key,'terminal');assert.equal(progress({...accepted,season:{archived:true}}).key,'archived');
+ assert.equal(progress({...approved,open:false}).key,'blocked');assert.equal(registrationStepStatus(progress({...captain,open:false}),2),'closed');
+});

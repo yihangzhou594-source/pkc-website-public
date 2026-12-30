@@ -1,0 +1,28 @@
+.predictions-timeline ol { list-style:none; padding:0; margin:0; }
+.predictions-timeline li { padding:.9rem; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.predictions-timeline li:first-child { margin-top:.75rem; }
+.predictions-timeline p { margin:.25rem 0; }
+.predictions-timeline time { display:block; margin-top:.35rem; font-size:.875rem; font-variant-numeric:tabular-nums; }
+.predictions-timeline .next-match { display:block; margin-bottom:.3rem; color:#9a2032; font-size:var(--pkc-ui); font-weight:650; }
+.prediction-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:.65rem; align-items:end; margin-top:.75rem; }
+.prediction-form label { display:grid; gap:.2rem; align-content:start; min-width:0; }
+.prediction-form label[hidden] { display:none; }
+.prediction-form select { box-sizing:border-box; width:100%; min-height:3rem; padding:.35rem; font:inherit; font-size:max(1rem,1em); min-width:0; color:var(--ink); background:#fff; border:1px solid #767676; border-radius:0; }
+.prediction-form .btn { justify-self:start; min-height:3rem; }
+[data-spring-charts] img { display:block; max-width:100%; height:auto; margin-top:.5rem; }
+
+.prediction-form :is(select,button):focus-visible { outline:3px solid #2465c4; outline-offset:3px; }
+.prediction-form .btn:disabled { opacity:.65; cursor:not-allowed; }
+@media(min-width:56em) {
+ .prediction-form { grid-template-columns:repeat(3,minmax(0,1fr)) auto; }
+ .prediction-form .btn { grid-column:4; }
+}
+.chart-detail{border-top:1px solid var(--line);margin-top:.55rem;padding:.6rem 0}.chart-detail summary{cursor:pointer;font-size:.95rem;font-weight:600}.chart-detail summary:focus-visible{outline:2px solid #2465c4;outline-offset:3px}.chart-detail img{display:block;max-width:100%;height:auto;margin:.7rem 0}
+
+.prediction-feedback{box-sizing:border-box;min-block-size:3rem;padding:.65rem .8rem;margin:.6rem 0;line-height:1.55;font-weight:600;overflow-wrap:anywhere;border:1px solid transparent;color:#253e59}
+.prediction-feedback:empty{padding-block:0}
+.prediction-feedback[data-feedback=pending]{border-color:#b4c5d6;background:#edf3f8}
+.prediction-feedback[data-feedback=success]{border-color:#a3c7b1;background:#e9f6ed;color:#1c5b33}
+.prediction-feedback[data-feedback=warning]{border-color:#dfbe7a;background:#fff6de;color:#6a4a14}
+.prediction-feedback[data-feedback=error]{border-color:#db9ba5;background:#fff0f1;color:#8a1c2c}
+.predictions-timeline .prediction-feedback:not(:empty){margin:.6rem 0}

@@ -1,0 +1,180 @@
+/* Shared geometry for the existing site header and prerendered season pages. */
+@font-face{
+ font-family:geistSans;src:url("/_next/static/media/geist_latin-s.p.09~u27dqhyhd6.woff2") format("woff2");
+ font-display:swap;font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212
+}
+@media(min-width:75.01em){html{scrollbar-gutter:stable}}
+.site-header{
+ --pkc-ink:#101b2c;--pkc-line:#dfe5ec;--pkc-red:#a81931;--pkc-gold:#b58a3b;
+ box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ align-items:center;position:sticky;inset-block-start:0;z-index:40;block-size:78px;
+ padding-inline:clamp(14px,2.2vw,38px);background:#fff;border-block-end:1px solid var(--pkc-line);
+ color:var(--pkc-ink);font-family:geistSans,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+/* A focus-only bypass for the repeated global navigation, outside grid flow. */
+.site-header > .pkc-skip-link{position:absolute;inset:0 auto auto 0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0;border:0;}
+.site-header > .pkc-skip-link:focus{clip-path:none;width:auto;height:auto;min-width:44px;min-height:44px;box-sizing:border-box;display:flex;align-items:center;overflow:visible;inset:.55rem auto auto .55rem;z-index:100;background:#205c4b;color:#fff;padding:.65rem .9rem;font:700 .875rem/1.3 geistSans,"PingFang SC",sans-serif;text-decoration:none;outline:3px solid #2465c4;outline-offset:2px;}
+.site-header .brand{display:flex;align-items:center;gap:.55rem;margin:0;justify-self:start;color:var(--pkc-ink);min-width:0;text-decoration:none}
+.site-header .brand span{min-width:0;line-height:1.15}
+.site-header .brand b{display:block;font-size:.9375rem;font-weight:750}
+.site-header .brand small{display:block;font-size:.625rem;color:#667489;white-space:nowrap;margin-top:.24rem}
+.site-header .crest-small{width:44px;height:44px;object-fit:contain;flex:none}
+.site-header>nav{display:flex;justify-content:center;align-items:stretch;gap:0;height:100%;min-width:0;flex-wrap:nowrap}
+.site-header>nav>a,.site-header .nav-dropdown>button{
+ box-sizing:border-box;position:relative;display:inline-flex;align-items:center;justify-content:center;height:100%;min-width:0;
+ padding-inline:.72rem;border:0;background:none;text-decoration:none;white-space:nowrap;
+ color:#526176;font:650 .8125rem/1.2 geistSans,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+.site-header>nav>a.active,.site-header .nav-dropdown.active>button,.site-header .nav-dropdown:focus-within>button,.site-header .nav-dropdown:hover>button{font-weight:650}
+.site-header>nav>a.active:after,.site-header .nav-dropdown.active:after{display:none}
+.site-header>nav>a[aria-current=page],.site-header .nav-dropdown.pkc-current-group>button{color:var(--pkc-red);background:#fff7f3}
+.site-header>nav>a[aria-current=page]:after,.site-header .nav-dropdown.pkc-current-group:after{
+ display:block;content:"";position:absolute;inset:auto .48rem 0;height:3px;width:auto;transform:none;
+ background:linear-gradient(90deg,#d72c42 68%,var(--pkc-gold) 68%);
+}
+.site-header .nav-dropdown{position:relative;height:100%}
+.site-header .nav-dropdown>div{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);z-index:45;
+ min-width:10rem;padding:.35rem;background:white;border:1px solid var(--pkc-line);box-shadow:0 6px 18px #101b2c20}
+.site-header .nav-dropdown:hover>div,.site-header .nav-dropdown:focus-within>div{display:block}
+.site-header .nav-dropdown>div a,.site-header .mobile-nav>div a{
+ display:flex;align-items:center;min-height:44px;padding:.45rem .8rem;color:var(--pkc-ink);
+ font-size:.875rem;text-decoration:none;background:white;border-bottom:1px solid var(--pkc-line);
+}
+.site-header .nav-dropdown>div a[aria-current=page],.site-header .mobile-nav>div a[aria-current=page]{
+ color:var(--pkc-red);background:#fff5ee;font-weight:750;
+}
+.site-header .header-actions{display:grid;grid-template-columns:5.65rem 3.25rem 4.9rem;gap:.38rem;align-items:center;justify-self:end;margin:0}
+.site-header .header-actions .pkc-oa-entry{grid-column:1;grid-row:1;background:#205c4b;border:1px solid #205c4b;color:white!important}
+.site-header .header-actions .language-switch{grid-column:2;grid-row:1}
+.site-header .header-actions .header-cta{grid-column:3;grid-row:1}
+.site-header .header-actions>a,.site-header .header-actions>button{
+ box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;min-width:0;min-height:44px;margin:0;
+ padding:.18rem .28rem;border:1px solid var(--pkc-line);border-radius:0;white-space:normal;
+ font-size:.6875rem;font-weight:750;text-align:center;line-height:1.1;text-decoration:none;color:var(--pkc-ink);
+}
+.site-header .header-cta[aria-current=page]{background:#fff5ee;border-color:#b58a3b;color:var(--pkc-red)}
+.site-header :focus-visible{outline:2px solid #2465c4;outline-offset:2px}
+.site-header .mobile-nav{display:none}
+@media(max-width:75em){
+ .site-header{grid-template-columns:minmax(0,1fr) 44px auto;gap:.35rem;height:67px;min-width:0}
+ .site-header>nav{display:none!important}
+ .site-header .mobile-nav{display:block!important;margin:0;align-self:center;position:static}
+ .site-header .mobile-nav>button{display:grid;place-content:center;gap:4px;width:44px;height:44px;position:relative;background:white;border:1px solid var(--pkc-line)}
+ .site-header .mobile-nav>button span{display:block;width:19px;height:2px;background:var(--pkc-ink)}
+ .site-header .mobile-nav.pkc-section-active>button:after{content:"";position:absolute;inset:auto 6px 0;height:3px;background:linear-gradient(90deg,#d72c42,#b58a3b)}
+ .site-header .mobile-nav>div{position:absolute;top:100%;right:14px;width:min(310px,calc(100% - 28px));max-height:calc(100dvh - 75px);overflow:auto;
+  z-index:45;border:1px solid var(--pkc-line);background:white;box-shadow:0 6px 18px #101b2c20;padding:.3rem}
+ .site-header .header-actions{grid-template-columns:4.1rem 2.55rem 3.75rem;gap:.25rem}
+ .site-header .header-actions>a,.site-header .header-actions>button{font-size:.625rem}
+ .site-header .crest-small{width:34px;height:38px}
+ .site-header .brand{gap:.26rem;white-space:normal}
+ .site-header .brand b{font-size:.8125rem}
+ .site-header .brand small{display:none}
+}
+@media(max-width:22em){
+ .site-header{padding-inline:9px}
+ .site-header .header-actions{grid-template-columns:3.55rem 2.15rem 3.2rem}
+ .site-header .brand b{font-size:.75rem}
+}
+@media(prefers-reduced-motion:reduce){.site-header .mobile-nav>button span{transition:none}}
+@media(forced-colors:active){.site-header [aria-current=page]{outline:1px solid Highlight;outline-offset:-2px}}
+
+
+/* The public season pages reuse the original page-mast and button primitives. */
+.pkc-season .page-mast.hero{
+ background:linear-gradient(90deg,#ffffff0d 1px,transparent 1px) 0 0/34px 34px,
+  linear-gradient(#ffffff09 1px,transparent 1px) 0 0/34px 34px,
+  linear-gradient(118deg,#111e32,#1c3c67);
+ position:relative;overflow:hidden;display:block;min-height:0;height:auto;
+}
+.pkc-season .page-mast.hero:after{opacity:.6;pointer-events:none}
+.pkc-season .page-mast.hero h1,.pkc-season .page-mast.hero p{position:relative;z-index:1}
+.pkc-season .button{font-weight:750}
+.pkc-season .button.ghost{background:#fff;border-color:#dfe5ec;color:#a81931}
+@media(max-width:44em){.pkc-season .page-mast.hero:after{font-size:5.5rem;right:12px;top:-20px}}
+
+.pkc-season .rules-body [id]{scroll-margin-top:92px}
+.pkc-season .rules-sidebar{top:90px}
+.pkc-season .rules-sidebar-body{max-height:calc(100dvh - 150px)}
+@media(max-width:47.5em){
+ .pkc-season .rules-body [id]{scroll-margin-top:82px}
+ .pkc-season .rules-sidebar{top:0}
+ .pkc-season .rules-sidebar-body{max-height:52dvh}
+}
+
+.account-login-card .pkc-login-legal { margin: .8rem 0 0; }
+.pkc-legal-document { scroll-margin-top: 5rem; }
+.pkc-legal-document h3:not(:first-of-type) { margin-top: 1rem; }
+.pkc-legal-document h3 + p { margin-top: .35rem; }
+
+.site-header .header-actions>button.language-switch{background:#fff;cursor:pointer}
+
+/* Longer English labels fit without colliding with the wordmark or account controls. */
+@media(min-width:75.01em){
+ html[lang=en] .site-header{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ html[lang=en] .site-header>nav>a,html[lang=en] .site-header .nav-dropdown>button{padding-inline:.24rem}
+}
+
+/* Stable seven-slot layout, independent of route, font/translation and active weight.
+   Draw the single continuous underline as a background layer, not a pseudo-element:
+   legacy active rules cannot add a second line or center it at the wrong offset. */
+header.site-header>nav>a.active::after,
+header.site-header>nav>a[aria-current=page]::after,
+header.site-header .nav-dropdown.active::after,
+header.site-header .nav-dropdown.pkc-current-group::after {content:none!important;display:none!important}
+header.site-header>nav>a[aria-current=page],
+header.site-header .nav-dropdown.pkc-current-group>button {
+ background:linear-gradient(to right,#c62e40 0%,#c62e40 70%,#b58a3b 70%,#b58a3b 100%) center bottom / calc(100% - 16px) 3px no-repeat,#fff7f3;
+}
+header.site-header>nav>a,header.site-header .nav-dropdown>button{font-weight:650!important}
+header.site-header .header-actions>a,header.site-header .header-actions>button{height:44px;min-height:44px}
+header.site-header .language-switch{font-size:.6875rem;line-height:1.1;gap:.18em}
+header.site-header .nav-dropdown>button{gap:.18rem}
+header.site-header .nav-dropdown>button span{margin:0}
+header.site-header .brand b{white-space:normal}
+@media(min-width:75.01em){
+ header.site-header>nav{
+  display:grid;
+  /* The seven tracks share available room, weighted by the widest English labels.
+     Leave space for both the wordmark and account controls at the desktop threshold. */
+  grid-template-columns:minmax(4rem,64fr) minmax(5.5rem,94fr) minmax(7.75rem,150fr) minmax(5.5rem,110fr) minmax(5.2rem,100fr) minmax(5.4rem,100fr) minmax(5.6rem,110fr);
+  align-items:stretch;justify-content:start;inline-size:clamp(40rem,calc(100vw - 35.5rem),52rem);
+ }
+ header.site-header>nav>a,header.site-header .nav-dropdown>button{width:100%;padding-inline:.25rem;white-space:nowrap;text-align:center;overflow-wrap:normal;text-wrap:nowrap}
+ header.site-header .nav-dropdown>button span:first-child{min-inline-size:0;white-space:nowrap;overflow-wrap:normal}
+ header.site-header .nav-dropdown>button span[aria-hidden=true]{flex:none}
+ header.site-header .brand{max-width:100%}
+}
+@media(max-width:75em){
+ header.site-header .mobile-nav>div a:last-child{background:#fff;color:var(--pkc-ink)}
+ header.site-header .mobile-nav>div a[aria-current=page]{background:#fff5ee;color:var(--pkc-red)}
+ header.site-header .mobile-nav>div a[aria-current=page]::after{content:none}
+}
+/* Native cross-document transition: no JavaScript routing or session manipulation.
+   Keep the navigation stationary while the new document replaces the content.
+   Engines without support retain ordinary navigation. */
+@view-transition{navigation:auto}
+@media(prefers-reduced-motion:no-preference){
+ html:has(header.site-header) header.site-header{view-transition-name:pkc-site-header}
+ ::view-transition-group(pkc-site-header){animation-duration:0s}
+ ::view-transition-old(pkc-site-header){animation:none;opacity:0}
+ ::view-transition-new(pkc-site-header){animation:none;opacity:1}
+ ::view-transition-old(root){animation:none;opacity:0}
+ ::view-transition-new(root){animation-duration:100ms;animation-timing-function:ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+ ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:0s!important}
+}
+
+/* Lock logo alignment to the same row independently of wrapping wordmark. */
+header.site-header .brand{height:44px;align-items:center}
+header.site-header>nav>a.active,
+header.site-header .nav-dropdown.active>button{
+ background:linear-gradient(to right,#c62e40 0%,#c62e40 70%,#b58a3b 70%,#b58a3b 100%) center bottom / calc(100% - 16px) 3px no-repeat,#fff7f3;
+}
+
+/* Remove the exported page stylesheet's second active line and keep the
+   inactive schedule label neutral; only its chevron retains the gold accent. */
+header.site-header>nav>a[aria-current=page],
+header.site-header .nav-dropdown.pkc-current-group>button { box-shadow:none; border-bottom:0 }
+header.site-header .nav-dropdown>button span:first-child { color:inherit }

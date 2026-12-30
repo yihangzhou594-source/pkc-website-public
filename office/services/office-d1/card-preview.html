@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-HK">
+<head><meta name="text-scale" content="scale"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>学生证核验演练 · 薄扶林王者杯</title><link rel="stylesheet" href="/style.css"><script type="module" src="/card-preview.js"></script></head>
+<body><main class="demo-card"><header class="panel intro"><h1>学生证核验演练</h1><p>只接受此页提供的合成图片。正式报名仍关闭。</p></header>
+<label class="field">演练身份 <select id="role"><option value="player">队员（申请人）</option><option value="admin">管理员</option><option value="chair">主席</option></select></label>
+<p id="card-status" role="status" aria-live="polite"></p>
+<section class="panel" id="upload-area"><h2>上传合成证件</h2>
+<a class="sample-link" href="/synthetic-card.png" download>下载合成 PNG</a>
+<form id="uploader">
+<label class="field">合成学生证（PNG，最多 2 MB）<input id="file" name="card" type="file" accept="image/png,.png" required></label>
+<details><summary>演练版个人资料收集声明</summary>
+<p>本页只用于验证证件流程、访问权限和删除。合成图片只在本机私有演练存储处理，演练结束后删除。资料不会向第三方 OCR 服务传送。</p></details>
+<label class="field event-check"><input id="pics" type="checkbox" required>我已阅读演练版个人资料收集声明。</label>
+<label class="field event-check"><input id="consent" type="checkbox" required>我同意用本次合成证件演练当季学生身份核验。</label>
+<button class="primary" type="submit">上传合成证件</button></form></section>
+<section class="panel" id="review-area" hidden><h2>人工核验</h2>
+<p>只在核对当前版本的证件后记录结论，毋须填写学号或上传副本。段位仍须独立核对。</p>
+<button type="button" id="view-card">查看合成证件</button>
+<img id="card-image" alt="仅用于测试的合成学生证" hidden>
+<label class="field">退回原因 <select id="return-reason"><option value="">请选择</option><option value="unreadable">图片不清楚</option><option value="date">有效期需复核</option><option value="mismatch">资料不符</option><option value="missing">需要补充材料</option></select></label>
+<div class="actions"><button id="approve" type="button" disabled>证件核验通过</button><button id="return" type="button" disabled>退回补充</button></div>
+</section>
+<section class="panel" id="chair-area" hidden><h2>主席操作</h2>
+<div class="actions"><button id="grant" type="button">授权管理员核验证件</button><button id="revoke" type="button">撤销核验授权</button>
+<button id="purge" type="button">结束演练并删除合成证件</button></div></section>
+</main></body></html>
+

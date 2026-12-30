@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+const {chromium}=createRequire(import.meta.url)(process.env.PKC_PLAYWRIGHT_MODULE||'playwright');
+const origin='https://pkc.example.invalid',provider='https://example-project.supabase.invalid',key='sb-example-project-auth-token',token='synthetic-google-only';
+const user={id:'624d927c-8f2d-4a21-b890-94cc03d48766',aud:'authenticated',role:'authenticated',email:'example@example.test',is_anonymous:false,user_metadata:{nickname:'合成谷歌账号'},identities:[{provider:'google'}]};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'};
+const browser=await chromium.launch({channel:'msedge'});
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ await context.addInitScript(([key,user,token])=>localStorage.setItem(key,JSON.stringify({access_token:token,refresh_token:'synthetic-refresh',expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer',user})),[key,user,token]);
+ let writes=0;const historical=[];
+ await context.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());if(url.origin===provider){const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS'};const reply=(json,status=200)=>route.fulfill({status,headers,json});if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});if(url.pathname==='/auth/v1/settings')return reply({external:{google:true}});if(url.pathname==='/auth/v1/user'){assert.equal(req.headers().authorization,'Bearer '+token);if(req.method()==='PUT'){writes++;assert.deepEqual(req.postDataJSON(),{data:{nickname:'新昵称'}});return reply({...user,user_metadata:{nickname:'新昵称'}})}return reply(user)}if(url.pathname.includes('restore_verified_identity')||url.pathname.includes('get_registration_directory')||url.pathname.includes('/profiles')||url.pathname.includes('update_site_account'))historical.push(url.pathname);return reply([])}if(url.origin!=='https://pkc.example.invalid')return route.abort();const file=url.pathname==='/login'?'/login.html':url.pathname;try{return await route.fulfill({body:await readFile(path.resolve('site','.'+file)),contentType:mime[path.extname(file)]})}catch{return route.fulfill({status:404})}});
+ const page=await context.newPage();await page.goto(origin+'/login');await page.getByText('已绑定',{exact:true}).waitFor();await page.getByRole('button',{name:'账号设置',exact:true}).click();await page.getByText('Google 登录账号请通过 Google 管理密码。',{exact:true}).waitFor();assert.equal(await page.locator('.pkc-profile-edit input[type=password]').count(),0);const input=page.getByLabel('站内昵称',{exact:true});assert.equal(await input.inputValue(),'合成谷歌账号');await input.fill('新昵称');await page.getByRole('button',{name:'保存账号信息',exact:true}).click();await page.getByText('账号信息已更新。',{exact:true}).waitFor();assert.equal(writes,1);assert.equal(await page.locator('.pkc-account-identity b').textContent(),'新昵称');assert.deepEqual(historical,[]);console.log('Edge: independent Google-only account edits its own nickname, no UID/profile/previous-season lookups, no Google password input.');
+}finally{await browser.close()}

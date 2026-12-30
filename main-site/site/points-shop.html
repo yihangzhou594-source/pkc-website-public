@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-HK">
+<head><script src="/pkc-language.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="薄扶林王者杯积分商城">
+  <meta name="referrer" content="no-referrer">
+  <title>积分商城 | 薄扶林王者杯</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/_next/static/chunks/0pde22q5tzxhf.css">
+  <link rel="stylesheet" href="/season2027/style.css">
+  <link rel="stylesheet" href="/pkc-header.css">
+  <link rel="stylesheet" href="/points-shop.css">
+  <script defer src="/pkc-header.js"></script>
+  <script src="/season2027/vendor/supabase-2.112.0.js"></script>
+  <script type="module" src="/points-shop.js"></script>
+</head>
+<body>
+  <header class="site-header pkc-static-header">
+    <a class="brand" href="/"><img class="crest-small" src="/hoks-logo-transparent.png" alt=""><span><b>薄扶林王者杯</b><small>POKFULAM KING'S CUP</small></span></a>
+    <nav aria-label="主导航"><a href="/"><span data-shop-zh>社团简介</span><span data-shop-en>About</span></a><a href="/register"><span data-shop-zh>报名窗口</span><span data-shop-en>Registration</span></a><div class="nav-dropdown"><button type="button"><span data-shop-zh>赛程和赛事规程</span><span data-shop-en>Schedule &amp; Rules</span> <span aria-hidden="true">⌄</span></button><div><a href="/schedule"><span data-shop-zh>赛程</span><span data-shop-en>Schedule</span></a><a href="/rules"><span data-shop-zh>赛事规程</span><span data-shop-en>Rules</span></a></div></div><a href="/season2027/predictions"><span data-shop-zh>赛事竞猜</span><span data-shop-en>Predictions</span></a><a href="/data"><span data-shop-zh>赛事数据</span><span data-shop-en>Statistics</span></a><a href="/points-shop.html" aria-current="page"><span data-shop-zh>积分商城</span><span data-shop-en>Points Shop</span></a><a href="/history"><span data-shop-zh>往届赛况</span><span data-shop-en>Past Seasons</span></a></nav>
+    <div class="mobile-nav pkc-section-active" data-pkc-static-menu><button type="button" aria-label="导航菜单" aria-controls="pkc-mobile-links" aria-expanded="false" data-pkc-menu-toggle><span></span><span></span><span></span></button><div id="pkc-mobile-links" data-pkc-mobile-links hidden><a href="/"><span data-shop-zh>社团简介</span><span data-shop-en>About</span></a><a href="/register"><span data-shop-zh>报名窗口</span><span data-shop-en>Registration</span></a><a href="/schedule"><span data-shop-zh>赛程</span><span data-shop-en>Schedule</span></a><a href="/rules"><span data-shop-zh>赛事规程</span><span data-shop-en>Rules</span></a><a href="/season2027/predictions"><span data-shop-zh>赛事竞猜</span><span data-shop-en>Predictions</span></a><a href="/data"><span data-shop-zh>赛事数据</span><span data-shop-en>Statistics</span></a><a href="/points-shop.html" aria-current="page"><span data-shop-zh>积分商城</span><span data-shop-en>Points Shop</span></a><a href="/history"><span data-shop-zh>往届赛况</span><span data-shop-en>Past Seasons</span></a></div></div>
+    <div class="header-actions"><a class="pkc-oa-entry" data-pkc-oa-entry="header" href="https://oa.pkc.example.invalid/"><span data-shop-zh>赛事工作台</span><span data-shop-en>Event Workbench</span></a><button class="language-switch" id="shopLangToggle" type="button" aria-label="Switch language"><span id="shopLangZh" class="active">中</span><i>/</i><span id="shopLangEn">EN</span></button><a class="header-cta" href="/login"><span data-shop-zh>账号中心</span><span data-shop-en>Account</span></a></div>
+  </header>
+
+  <main class="wrap pkc-season shop-shell" data-points-shop>
+    <section class="hero page-mast shop-hero">
+      <p class="kicker">POKFULAM KING’S CUP · POINTS SHOP</p>
+      <h1><span data-shop-zh>积分商城</span><span data-shop-en>Points Shop</span></h1>
+      <p data-shop-zh>跨赛季累计积分 · 兑换可用商品</p>
+      <p data-shop-en>Points carry across seasons · Redeem available items</p>
+    </section>
+
+
+    <section class="card shop-account-card" aria-labelledby="shop-account-title">
+      <div class="shop-section-head"><div><p class="shop-eyebrow">MY ACCOUNT</p><h2 id="shop-account-title"><span data-shop-zh>我的积分</span><span data-shop-en>My points</span></h2></div><span id="shopAccountBadge" class="shop-badge">…</span></div>
+      <div id="shopGuest" class="shop-guest" hidden>
+        <p data-shop-zh>请使用现有官网账户登录后查看积分、兑换商品和查看订单。</p>
+        <p data-shop-en>Sign in with your existing website account to view points, redeem items and see your orders.</p>
+        <a class="btn" href="/login"><span data-shop-zh>前往官网登录</span><span data-shop-en>Sign in to the website</span></a>
+      </div>
+      <div id="shopAccount" hidden>
+        <div class="shop-metrics">
+          <div class="shop-metric shop-metric-primary"><small data-shop-zh>可用积分</small><small data-shop-en>Available points</small><strong id="shopBalance">—</strong><span data-shop-zh>跨赛季账户余额</span><span data-shop-en>Balance carried across seasons</span></div>
+          <div class="shop-metric"><small data-shop-zh>待领取订单</small><small data-shop-en>Pending pickups</small><strong id="shopPendingCount">0</strong><span data-shop-zh>凭订单凭证线下领取</span><span data-shop-en>Collect in person using the order voucher</span></div>
+          <div class="shop-metric"><small data-shop-zh>已完成订单</small><small data-shop-en>Collected orders</small><strong id="shopPickedCount">0</strong><span data-shop-zh>已核销的一次性凭证</span><span data-shop-en>One-time vouchers already used</span></div>
+        </div>
+        <div class="shop-quick-links">
+          <a href="#shopProductsSection" class="btn ghost"><span data-shop-zh>查看商品</span><span data-shop-en>View items</span></a>
+          <a href="#shopOrdersSection" class="btn ghost"><span data-shop-zh>我的订单</span><span data-shop-en>My orders</span></a>
+          <a href="#shopLedgerSection" class="btn ghost"><span data-shop-zh>积分流水</span><span data-shop-en>Points ledger</span></a>
+        </div>
+      </div>
+      <p id="shopStatus" class="shop-status" role="status" aria-live="polite"></p>
+      <div id="shopPendingRecovery" class="shop-pending-recovery" hidden></div>
+    </section>
+
+    <section class="card" id="shopProductsSection" aria-labelledby="shop-products-title">
+      <div class="shop-section-head"><div><p class="shop-eyebrow">REDEMPTION</p><h2 id="shop-products-title"><span data-shop-zh>可兑换商品</span><span data-shop-en>Items</span></h2></div><button class="btn ghost shop-refresh" id="shopRefresh" type="button"><span data-shop-zh>刷新</span><span data-shop-en>Refresh</span></button></div>
+      <p class="shop-muted" data-shop-zh>仅可兑换已上架、有价格且有库存的商品。</p>
+      <p class="shop-muted" data-shop-en>Only listed items with a price and available stock can be redeemed.</p>
+      <p class="shop-window" id="shopWindow" role="status">…</p>
+      <p id="shopCatalogStatus" class="shop-status" role="status" aria-live="polite"></p>
+      <div id="shopProducts" class="shop-products" aria-live="polite"></div>
+      <div id="shopEmpty" class="shop-empty" hidden><strong data-shop-zh>即将开放</strong><strong data-shop-en>Opening soon</strong><p data-shop-zh>暂无可兑换商品，请稍后查看。</p><p data-shop-en>No items are available yet. Please check back later.</p></div>
+    </section>
+
+    <section class="card shop-account-card" id="shopOrdersSection" aria-labelledby="shop-orders-title" hidden>
+      <div class="shop-section-head"><div><p class="shop-eyebrow">MY ORDERS</p><h2 id="shop-orders-title"><span data-shop-zh>我的订单</span><span data-shop-en>My orders</span></h2></div></div>
+      <p class="shop-muted" data-shop-zh>订单会保留成交时的商品名称、描述、图片与积分价格。凭证仅在本人的待领取订单详情显示。</p>
+      <p class="shop-muted" data-shop-en>Orders keep the item name, description, image and points price at the time of redemption. Vouchers are shown only in your own pending-pickup order details.</p>
+      <div id="shopOrders" class="shop-orders"></div>
+    </section>
+
+    <section class="card shop-account-card" id="shopLedgerSection" aria-labelledby="shop-ledger-title" hidden>
+      <div class="shop-section-head"><div><p class="shop-eyebrow">POINTS LEDGER</p><h2 id="shop-ledger-title"><span data-shop-zh>积分流水</span><span data-shop-en>Points ledger</span></h2></div></div>
+      <p class="shop-muted" data-shop-zh>最多显示最近 500 条积分流水；账户余额仍包括全部有效积分记录。</p>
+      <p class="shop-muted" data-shop-en>Shows up to the 500 most recent ledger entries; your balance includes all valid entries.</p>
+      <div id="shopLedger" class="scroll"></div>
+    </section>
+
+    <aside class="shop-rule-card" role="note">
+      <strong data-shop-zh>积分使用规则</strong><strong data-shop-en>How points work</strong>
+      <p data-shop-zh>历届账户余额持续累计，竞猜获得的积分随有效赛果自动入账，也可兑换可用商品。每届竞猜排行榜独立计算，不影响账户余额。积分仅用于站内，不可买卖、转让或提现，商城不收现金。</p>
+      <p data-shop-en>Your account balance carries across seasons. Prediction points are posted automatically after a valid result and can also be redeemed for available items. Each season’s leaderboard is calculated separately from your balance. Points are for internal use only: no cash, sales, purchases, transfers or withdrawals.</p>
+    </aside>
+
+    <section class="card shop-faq" aria-labelledby="shop-faq-title">
+      <h2 id="shop-faq-title"><span data-shop-zh>兑换说明</span><span data-shop-en>How redemption works</span></h2>
+      <ul class="list">
+        <li data-shop-zh>兑换前会核对余额、商品库存和开放状态；同一个兑换请求重试不会重复扣分。</li><li data-shop-en>Your balance, stock and opening status are checked before redemption. Retrying the same request will not deduct points twice.</li>
+        <li data-shop-zh>成功后生成仅属于该订单的一次性随机凭证。请勿把凭证发到公开群组；工作人员核销后会立即失效。</li><li data-shop-en>A random one-time voucher is bound to that order. Do not post it publicly; it stops working after staff verification.</li>
+        <li data-shop-zh>如需取消未领取订单，请联系组委会。取消成功后积分退回账户，订单记录保留。</li><li data-shop-en>To cancel an uncollected order, contact the Committee. Once cancelled, points are returned to your balance and the order record is retained.</li>
+      </ul>
+    </section>
+  </main>
+
+  <dialog id="shopConfirmDialog" class="shop-dialog" aria-labelledby="shopConfirmTitle">
+    <form method="dialog" class="shop-dialog-inner">
+      <button class="shop-dialog-close" value="cancel" aria-label="关闭">×</button>
+      <p class="shop-eyebrow">CONFIRM REDEMPTION</p>
+      <h2 id="shopConfirmTitle"><span data-shop-zh>确认兑换</span><span data-shop-en>Confirm redemption</span></h2>
+      <div id="shopConfirmBody"></div>
+      <p class="shop-dialog-warning" data-shop-zh>提交后由服务器最终核验；若余额、库存或开放状态变化，兑换会失败且不会扣分。</p>
+      <p class="shop-dialog-warning" data-shop-en>The server performs the final check. If balance, stock or opening state changed, redemption fails without deducting points.</p>
+      <p id="shopConfirmStatus" class="shop-status" role="status" aria-live="polite"></p>
+      <div class="shop-dialog-actions"><button class="btn ghost" value="cancel" type="submit" data-shop-zh>取消</button><button class="btn ghost" value="cancel" type="submit" data-shop-en>Cancel</button><button class="btn" id="shopConfirmSubmit" type="button" data-shop-zh>确认兑换</button><button class="btn" id="shopConfirmSubmitEn" type="button" data-shop-en>Confirm</button></div>
+    </form>
+  </dialog>
+
+  <footer class="wrap">香港大学王者荣耀社 · 薄扶林王者杯组委会<br><span data-shop-zh>校园学生赛事，非《王者荣耀》官方职业赛事。赛事信息以组委会公告为准。</span><span data-shop-en>Campus student tournament, not an official Honor of Kings professional event. Committee notices prevail.</span><br><span data-shop-zh>积分不可购买、转让、提现或兑换现金。</span><span data-shop-en>Points cannot be bought, transferred, withdrawn or exchanged for cash.</span><a href="https://pkc.example.invalid/">官方网站</a></footer>
+</body>
+</html>

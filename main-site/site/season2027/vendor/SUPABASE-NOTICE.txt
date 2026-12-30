@@ -1,0 +1,1 @@
+Official npm @supabase/supabase-js@2.112.0 (MIT). Matches the existing main-site bundled SDK version. Unmodified UMD file. SHA-256 eb7564b09d311fd7b0375a7c0dc687a4c7c8ca9eda22c7823285fe86cfb21601. License: LICENSE.supabase.txt. Source: https://github.com/supabase/supabase-js

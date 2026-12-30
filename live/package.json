@@ -1,0 +1,17 @@
+{
+  "name": "pkc-event-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PKC event data charts, director workbench, OBS scenes, and cloud data entry.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "test:smoke": "node tools/test-console-context.mjs && node tools/test-obs-context.mjs && node tools/test-remote-data-ui.mjs",
+    "check": "node --check cloudflare/worker.mjs && node --check cloudflare/director-state.mjs && node --check server.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "wrangler": "4.165.0"
+  }
+}

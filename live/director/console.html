@@ -1,0 +1,3328 @@
+<!doctype html>
+<html lang="zh-CN" data-pkc-language-interface data-pkc-title-en="Live Workbench · Pokfulam King’s Cup">
+<head><script src="/assets/pkc-language.js"></script><link rel="stylesheet" href="/assets/pkc-language.css">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="PKC 赛事工作台：录入对局数据、检查开播准备并推送直播画面。" />
+<link rel="icon" href="data:," />
+<title>PKC 赛事导播系统</title>
+<link rel="stylesheet" href="/assets/design-tokens.css" />
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · scope: app · built: the project · redesign: full app screen · v2.0.0
+ * pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: V, the embedded director screen used a second visual language; aligned controls and surfaces with the workbench.
+ */
+
+  :root{
+    --bg:var(--color-canvas); --surface:var(--color-surface); --surface2:var(--color-surface-raised);
+    --line:var(--color-line); --line2:var(--color-line-soft);
+    --text:var(--color-ink); --muted:var(--color-muted); --faint:var(--color-faint);
+    --primary:var(--color-primary); --primary-soft:var(--color-primary-soft); --primary-line:var(--color-primary-line);
+    --nav-active:var(--color-inverse-2); --ok:var(--color-positive); --warn:var(--color-warning);
+    --radius:var(--radius-panel); --shadow:var(--shadow-soft);
+  }
+  .pk *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  html{overflow-x:clip}
+  body{
+    background:var(--bg); color:var(--text);
+    font:14px/1.55 var(--font-body);
+    overflow-x:clip;overflow-y:hidden;
+  }
+  h1,h2,h3{text-wrap:balance}
+  .pk button{font:inherit;cursor:pointer}
+
+  /* ---------- 外壳：左侧导航 + 主区域 ---------- */
+  .pk .shell{display:flex;height:100vh}
+  .pk .side{
+    width:212px;flex:0 0 212px;background:var(--surface);
+    border-right:1px solid var(--line);display:flex;flex-direction:column;padding:var(--space-3) var(--space-3);
+  }
+  .pk .side-top{
+    font-size:12px;font-weight:700;color:var(--muted);
+    padding:var(--space-1) var(--space-2) var(--space-3);border-bottom:1px solid var(--line2);margin-bottom:var(--space-2);
+  }
+  .pk .side-nav{display:flex;flex-direction:column;gap:var(--space-1);flex:1}
+  .pk .nav-item{
+    display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:0;border-radius:9px;
+    background:transparent;color:var(--text);text-align:left;
+    transition:background-color .18s ease,color .18s ease,transform .18s ease;
+  }
+  .pk .nav-item svg{width:17px;height:17px;flex:0 0 17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .pk .nav-item:hover{background:var(--surface2)}
+  .pk .nav-item.on{background:var(--nav-active);color:var(--color-surface);box-shadow:0 6px 16px var(--color-shadow-ink-22)}
+  .pk .nav-item.on:active{transform:scale(.985)}
+  .pk .nav-badge{margin-left:auto;font-size:10px;background:var(--primary);color:var(--color-surface);border-radius:6px;padding:1px var(--space-1)}
+  .pk .side-foot{font-size:11.5px;color:var(--faint);padding:var(--space-2) var(--space-2) 2px;border-top:1px solid var(--line2)}
+  .pk .side-foot b{color:var(--muted)}
+
+  .pk .main{flex:1;position:relative;overflow:hidden}
+
+  /* ---------- 视图切换动画 ---------- */
+  .pk .view{
+    position:absolute;inset:0;padding:var(--space-4) var(--space-4);overflow:auto;background:var(--color-canvas,#eef2f8);
+    display:none;opacity:1;pointer-events:none;
+  }
+  .pk .view.on{display:block;pointer-events:auto}
+  .pk .view-head{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-3)}
+  .pk .view-head h1{font-size:17px;margin:0;font-weight:700}
+  .pk .view-head .sub{color:var(--muted);font-size:12.5px}
+  .ctx-chip{display:none;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2);border-radius:999px;
+    background:var(--color-surface-sunken);color:var(--color-team-blue);font-size:12px;font-weight:700;border:1px solid var(--color-primary-line);
+    max-width:560px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ctx-chip.on{display:inline-flex}
+  .pk .grow{flex:1}
+
+  /* ---------- 通用控件 ---------- */
+  .pk .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .pk .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);
+    min-height:36px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);
+    font-weight:600;font-size:12.5px;
+    transition:background-color .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease;
+  }
+  .pk .btn:hover{background:var(--surface2);border-color:var(--primary-line)}
+  .pk .btn:active{transform:translateY(1px)}
+  .pk .btn.primary{background:var(--primary);border-color:var(--primary);color:var(--color-on-primary);font-weight:600}
+  .pk .btn.primary:hover{background:var(--color-primary-hover);border-color:var(--color-primary-hover);color:var(--color-on-primary)}
+  .pk .btn.ghost{background:transparent}
+  .pk .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+  /* ---------- 导播台三栏 ---------- */
+  .pk .director{display:grid;grid-template-columns:118px minmax(0,1fr) 292px;gap:var(--space-3);height:100%;min-height:0}
+  @media (max-width:1100px){
+    /* 非全屏：场景栏改成顶部横向条，画面在中间，操作面板在下面 */
+    .pk .director{
+      grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto minmax(300px,1fr) auto;
+      height:auto;
+      gap:var(--space-3);
+    }
+    .pk .director .scenes{
+      flex-direction:row;flex-wrap:nowrap;align-items:center;
+      overflow-x:auto;overflow-y:hidden;padding:var(--space-2);gap:var(--space-1);
+    }
+    .pk .director .scenes .cap{display:none}
+    .pk .director .scene{flex:0 0 auto;min-width:78px;padding:var(--space-2) var(--space-3);text-align:center}
+    .pk .director .ops{grid-column:1 / -1}
+  }
+  .pk .scenes{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);overflow:auto}
+  .pk .scenes .cap{font-size:11.5px;color:var(--muted);font-weight:700;margin:2px 0 2px 2px}
+  .pk .scene{
+    position:relative;padding:var(--space-3) var(--space-1);border:1px solid var(--line);border-radius:11px;
+    background:var(--surface2);color:var(--text);font-weight:600;font-size:12.5px;
+    transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease;
+  }
+  .pk .scene:hover{transform:translateY(-1px);border-color:var(--primary-line)}
+  .pk .scene.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);box-shadow:0 4px 14px var(--color-shadow-blue-16)}
+  .pk .scene-key{display:inline-block;margin-left:4px;font-size:10px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;line-height:1.4}
+  .pk .scene.on .scene-key{color:var(--primary);border-color:var(--primary-line)}
+  .pk .hotkey-legend{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--muted)}
+  .pk .ops-fold{margin-top:8px;border:1px solid var(--line2);border-radius:9px;padding:8px 10px}
+  .pk .ops-fold > summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)}
+  .pk .ops-fold .cm-banner-box{margin-top:8px;padding-top:0;border-top:0}
+  .pk .lookup-msg{font-size:12px;color:var(--text)}
+  .pk .lookup-msg.bad{color:var(--color-negative)}
+  .pk .cm-rate{margin-bottom:var(--space-2)}
+  .pk .cm-rate-form{display:flex;align-items:end;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
+  .pk .cm-rate-field{display:grid;gap:var(--space-1);min-width:0;font-size:12px}
+  .pk .cm-rate-form .cm-rate-field{flex:1 1 104px}
+  .pk .cm-rate-field :is(input,select){width:100%;min-width:0}
+  .pk .cm-rate :is(summary,button,input,select):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+  .pk #cmRateResult{border:0;padding:0;margin:0;min-width:0}
+  .pk .cm-rate-result{font-variant-numeric:tabular-nums}
+  .pk .cm-rate[open] + .cm-banner-standard{display:none}
+  /* Hallmark v2 · component · existing director palette · inline banner preview */
+  /* Keep the edit view quiet and make staging the single primary action. */
+  .cm-ach-editor{margin-block-start:12px}
+  .cm-ach-editor:not(.off){display:grid;gap:12px}
+  .cm-ach-editor label{display:grid;gap:4px;min-width:0}
+  .cm-ach-editor :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box}
+  .cm-ach-editor :is(input,select,textarea,button):focus-visible{outline:2px solid var(--fg, currentColor);outline-offset:2px}
+  .cm-ach-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cm-ach-preview{display:grid;gap:4px;border-block-start:1px solid var(--line,currentColor);padding-block-start:12px;overflow-wrap:anywhere}
+  .cm-ach-preview small,.cm-ach-editor [role=status]{color:var(--muted)}
+  .pk .scene .live{
+    position:absolute;top:-6px;right:-4px;font-size:9.5px;font-weight:700;color:var(--color-surface);background:var(--ok);
+    border-radius:6px;padding:1px var(--space-1);box-shadow:0 2px 6px var(--color-shadow-positive-35);
+  }
+
+  .pk .stage{position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .pk .stage-top{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--line2)}
+  .pk .seg{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:2px}
+  .pk .seg button{border:0;background:transparent;padding:var(--space-1) var(--space-3);border-radius:7px;color:var(--muted);font-size:12.5px;transition:background-color .18s ease,color .18s ease}
+  .pk .seg button.on{background:var(--surface);color:var(--text);font-weight:700;box-shadow:0 1px 3px var(--color-shadow-ink-12)}
+  .pk .stage-canvas{
+    flex:1;min-height:0;position:relative;overflow:hidden;
+    background:
+      repeating-linear-gradient(0deg,var(--color-stage-grid) 0 1px,transparent 1px 52px),
+      repeating-linear-gradient(90deg,var(--color-stage-grid) 0 1px,transparent 1px 52px),
+      radial-gradient(ellipse at 18% 8%,var(--color-stage-glow),transparent 48%),
+      linear-gradient(155deg,var(--color-stage-0) 0%,var(--color-stage-1) 54%,var(--color-stage-2) 100%);
+  }
+  .pk .stage-canvas::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at center,transparent 38%,var(--color-stage-vignette) 100%);
+  }
+  .pk .stage-canvas iframe{position:absolute;z-index:1;inset:0;width:100%;height:100%;border:0;transition:opacity .28s ease;pointer-events:none}
+  .pk .stage-canvas iframe.fading{opacity:0}
+
+  .pk .ops{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3);overflow:auto}
+  .pk .ops h2{font-size:12px;color:var(--muted);font-weight:700;margin:0 0 var(--space-2)}
+  .pk .ops .row{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;margin-bottom:var(--space-2)}
+  .pk .ops .kv{font-size:12.5px;color:var(--muted)}
+  .pk .ops .kv b{color:var(--text);font-weight:600}
+  .pk input[type=number], .pk input[type=text], .pk textarea, .pk select{
+    font:inherit;padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);
+    transition:border-color .16s ease,box-shadow .16s ease;
+  }
+  .pk input:focus, .pk textarea:focus, .pk select:focus{outline:0;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .pk input[type=number]{width:60px;text-align:center}
+  .pk code{background:var(--surface2);border:1px solid var(--line2);border-radius:6px;padding:1px var(--space-1);font-size:11.5px;word-break:break-all}
+
+  /* ---------- 队伍库 ---------- */
+  .pk .team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(268px,1fr));gap:var(--space-3)}
+  .pk .team{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--space-3);box-shadow:var(--shadow);transition:transform .2s ease,box-shadow .2s ease}
+  .pk .team:hover{transform:translateY(-2px);box-shadow:0 10px 26px var(--color-shadow-ink-10)}
+  .pk .team .name{display:flex;align-items:center;gap:var(--space-2);font-weight:700;margin-bottom:var(--space-2)}
+  .pk .team .logo{width:26px;height:26px;border-radius:7px;object-fit:cover;background:var(--surface2);border:1px solid var(--line2)}
+  .pk .team .p{display:flex;gap:var(--space-2);font-size:12.5px;padding:var(--space-1) 0;border-bottom:1px dashed var(--line2)}
+  .pk .team .p:last-child{border-bottom:0}
+  .pk .team .p .lane{color:var(--faint);width:52px;flex:0 0 52px}
+  .pk .team .p .rn{color:var(--faint);margin-left:auto}
+  .pk .empty-hint{color:var(--faint);font-size:13px;padding:var(--space-6);text-align:center;border:1px dashed var(--line);border-radius:var(--radius);background:var(--surface2)}
+  .pk .import-area{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-3);margin-bottom:var(--space-3)}
+  .pk .import-area textarea{width:100%;min-height:132px;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+  .pk .msg{font-size:12.5px;padding:var(--space-2) var(--space-2);border-radius:8px;display:none;margin-top:var(--space-2)}
+  .pk .msg.ok{display:block;background:var(--color-positive-soft);color:var(--color-positive-strong);border:1px solid var(--color-positive-line)}
+  .pk .msg.bad{display:block;background:var(--color-negative-soft);color:var(--color-negative-2);border:1px solid var(--color-negative-line)}
+  .pk .dirty{font-size:12px;color:var(--warn);font-weight:600;opacity:0;transition:opacity .25s ease}
+  .pk .dirty.on{opacity:1}
+  /* ---------- BP 操作台 ---------- */
+  .pk .bp-ops{display:none}
+  .pk .bp-ops.on{display:block}
+  .pk .bk-ops{display:none}
+  .pk .bk-ops.on{display:block}
+  .pk .chart-ops{display:none}
+  .pk .chart-ops.on{display:block}
+  .pk .scene-ops{display:none}
+  .pk .scene-ops.on{display:block}
+  .pk .ops-scene-hint{font-size:12px;font-weight:700;color:var(--color-team-blue);background:var(--color-surface-sunken);border:1px solid var(--color-primary-line);border-radius:9px;padding:var(--space-2) var(--space-2)}
+  .pk .director-readiness{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2);border:1px solid var(--line);border-radius:10px;background:var(--color-surface-raised)}
+  .pk .director-readiness .r{display:grid;grid-template-columns:7px minmax(0,1fr) auto;gap:var(--space-2);align-items:center;font-size:11.5px}
+  .pk .director-readiness .r>i{width:7px;height:7px;border-radius:50%;background:var(--color-positive)}
+  .pk .director-readiness .r.warning>i{background:var(--color-gold)}
+  .pk .director-readiness .r.blocked>i{background:var(--color-negative)}
+  .pk .director-readiness .r b{font-weight:700;color:var(--ink)}
+  .pk .director-readiness .r span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk .director-readiness .r em{font-style:normal;font-size:10px;font-weight:700;color:var(--muted)}
+  .pk .cm-person{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:flex-end;margin-top:var(--space-1)}
+  .pk .cm-person.off{display:none}
+  .pk .cm-banner-box{margin-top:var(--space-3);padding-top:var(--space-2);border-top:1px solid var(--line2)}
+  .pk .cm-banner-head{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:var(--space-1)}
+  #cmBannerSub.off,#cmBannerAch.off{display:none}
+  .pk .chart-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1);margin-top:var(--space-2)}
+  .pk .chart-chip{
+    border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--muted);
+    padding:var(--space-1) var(--space-2);text-align:left;font-size:11.5px;line-height:1.35;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;transition:background-color .16s ease,border-color .16s ease,color .16s ease;
+  }
+  .pk .chart-chip:hover{border-color:var(--primary-line);background:var(--surface)}
+  .pk .chart-chip.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:700}
+  .pk .bp-search{width:100%;margin-bottom:var(--space-2)}
+  .pk .bp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-1);max-height:300px;overflow:auto;padding-right:2px;contain:layout paint}
+  .pk .bp-hero{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:9px;background:var(--surface2);padding:0;overflow:hidden;cursor:pointer;transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease}
+  .pk .bp-hero:hover{transform:translateY(-2px);border-color:var(--primary-line)}
+  .pk .bp-hero.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+  .pk .bp-hero img{width:100%;height:100%;object-fit:cover;display:block}
+  .pk .bp-hero.used{opacity:.3;cursor:not-allowed}
+  .pk .bp-hero span{position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:1.5;background:var(--color-shadow-ink-62);color:var(--color-surface);text-align:center;padding:1px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pk .bp-picked{font-size:12.5px;color:var(--muted);margin:var(--space-1) 0}
+  .pk .bp-picked b{color:var(--primary);font-weight:700}
+  .pk .bp-stat{font-size:12.5px;color:var(--muted);margin-bottom:var(--space-2)}
+  .pk .bp-stat b{color:var(--text)}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{
+      scroll-behavior:auto !important;
+      animation-duration:.01ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;
+    }
+  }
+</style>
+<link rel="stylesheet" href="/assets/shell.css" />
+<link rel="stylesheet" href="/assets/director-editor.css" />
+<link rel="stylesheet" href="/assets/director-peak.css" />
+<link rel="stylesheet" href="/assets/director-music.css" />
+<link rel="stylesheet" href="/assets/pkc-loading.css">
+</head>
+<body style="margin:0;overflow-x:clip;overflow-y:hidden">
+<script>
+"use strict";
+(function () {
+  var lines = [];
+  function paintDiag() {
+    var el = document.getElementById("pkDiag");
+    if (!el) return false;
+    el.textContent = lines.join("\n");
+    el.classList.toggle("on", lines.length > 0);
+    return true;
+  }
+  window.__pkSay = function (msg) {
+    if (lines.indexOf(msg) >= 0) return;
+    lines.push(msg);
+    if (!paintDiag()) {
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", paintDiag, { once: true });
+      } else {
+        setTimeout(paintDiag, 0);
+      }
+    }
+  };
+  window.addEventListener("error", function (e) {
+    window.__pkSay("JS 错误：" + e.message + "  @" + String(e.filename || "").split("/").pop() + ":" + (e.lineno || ""));
+  });
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e.reason || {};
+    var st = String(r.stack || "").split("\n").slice(0, 3).join(" <- ");
+    window.__pkSay("异步错误：" + (r.message || r) + (st ? "  " + st : ""));
+  });
+})();
+</script>
+<div class="pk wk-shell">
+  <aside class="wk-rail" id="wkRail" aria-label="导播侧栏">
+    <a class="wk-brand" href="/" title="回到工作台">
+      <img src="/assets/pkc-emblem.png" alt="" />
+      <div><b>薄扶林王者杯</b><span>赛事工作台</span></div>
+    </a>
+    <nav class="wk-nav" aria-label="赛事工作台主导航">
+      <div class="wk-cap">总览</div>
+      <button class="wk-item on" data-view="overview" data-icon="overview" title="概览" aria-current="page"><span class="wk-ico"></span><span>概览</span></button>
+      <div class="wk-cap">导播</div>
+      <button class="wk-item" data-view="director" data-icon="live" title="导播台"><span class="wk-ico"></span><span>导播台</span></button>
+      <button class="wk-item" data-view="bp" data-icon="bp" title="BP 操作台"><span class="wk-ico"></span><span>BP 操作台</span></button>
+      <button class="wk-item" data-view="spotlight" data-icon="spotlight" title="宣传轮播"><span class="wk-ico"></span><span>宣传轮播</span></button>
+      <div class="wk-cap">数据与赛果</div>
+      <button class="wk-item" data-view="data" data-icon="data" title="对局数据"><span class="wk-ico"></span><span>对局数据</span></button>
+      <button class="wk-item" data-view="herostats" data-icon="herostats" title="英雄胜率"><span class="wk-ico"></span><span>英雄胜率</span></button>
+      <button class="wk-item" data-view="season" data-icon="season" title="赛季仪表盘"><span class="wk-ico"></span><span>赛季仪表盘</span></button>
+      <button class="wk-item" data-view="bracket" data-icon="bracket" title="淘汰赛赛程"><span class="wk-ico"></span><span>淘汰赛赛程</span></button>
+      <div class="wk-cap">资料</div>
+      <button class="wk-item" data-view="teams" data-icon="teams" title="队伍库"><span class="wk-ico"></span><span>队伍库</span></button>
+      <button class="wk-item" data-view="hero" data-icon="hero" title="英雄图"><span class="wk-ico"></span><span>英雄图</span></button>
+      <div class="wk-cap">内容与输出</div>
+      <button class="wk-item" data-view="promo" data-icon="promo" title="赛前宣传图"><span class="wk-ico"></span><span>宣传图</span></button>
+      <button class="wk-item" data-view="out" data-icon="out" title="多局与导出"><span class="wk-ico"></span><span>多局与导出</span></button>
+      <div class="wk-grow"></div>
+      <button class="wk-item" data-view="help" data-icon="help" title="说明"><span class="wk-ico"></span><span>说明</span></button>
+      <a class="wk-item" href="https://pkc.example.invalid/" target="_blank" rel="noopener noreferrer" aria-label="赛事官网" title="赛事官网（新标签页）">
+        <span class="wk-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg></span><span>赛事官网</span>
+      </a>
+      <a class="wk-item" href="https://oa.pkc.example.invalid/" target="_blank" rel="noopener noreferrer" aria-label="赛事 OA" title="赛事 OA（新标签页）">
+        <span class="wk-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h5"/></svg></span><span>赛事 OA</span>
+      </a>
+    </nav>
+    <div class="wk-rail-foot" id="wkServiceFoot" tabindex="0" title="本地服务" aria-label="本地服务"><span class="wk-dot" id="wkDot"></span><span id="wkService" role="status" aria-live="polite" aria-atomic="true">本地服务</span></div>
+  </aside>
+  <div class="wk-rail-scrim" id="wkRailScrim" aria-hidden="true"></div>
+  <div class="wk-main" role="main" aria-label="赛事工作台内容">
+    <header class="wk-top">
+      <button class="wk-btn ghost wk-nav-toggle" id="wkNavToggle" type="button" aria-controls="wkRail" aria-expanded="true" aria-label="收起侧栏导航" title="收起侧栏导航"><span class="wk-menu-icon" aria-hidden="true"><i></i><i></i><i></i></span><span>收起侧栏导航</span></button>
+      <div class="wk-top-title"><h1 id="wkTitle">概览</h1><p id="wkSub">当前工作、OBS 源与赛事状态</p></div>
+      <details class="wk-context-disclosure" id="wkContextDisclosure">
+        <summary class="wk-context-summary" id="wkContextSummary" aria-controls="wkContextDetails" aria-expanded="false">
+          <span class="wk-context-label">小局详情</span><span aria-hidden="true">⌄</span>
+        </summary>
+        <div class="wk-context-details" id="wkContextDetails">
+          <div class="wk-ctx" title="当前场次来自服务端统一上下文；在对局数据中切换后会同步到导播台与 OBS">
+            <span class="wk-ctx-series" id="wkCtxSeries">未选择系列赛</span>
+            <span class="wk-ctx-sep s1">›</span>
+            <span id="wkCtxStage"></span>
+            <span class="wk-ctx-match" id="wkCtxMatch">未关联赛程</span>
+            <span class="wk-ctx-sep s2">›</span>
+            <span class="wk-ctx-game" id="wkCtxGame">未选择</span>
+            <span class="wk-ctx-teams"><b class="blue" id="wkBlue">蓝方</b><i>VS</i><b class="red" id="wkRed">红方</b></span>
+            <span class="wk-ctx-score" id="wkScore" title="本局击杀比分">- : -</span>
+            <span class="wk-live" id="wkLive" aria-label="当前播出场景"><i></i>在播：<b>暂无</b></span>
+            <button class="wk-btn ghost" id="wkCtxChoose" hidden>去对局数据选择</button>
+          </div>
+        </div>
+      </details>
+      <div class="wk-top-right"><button class="wk-btn ghost pkc-language-button" type="button" data-pkc-language-toggle aria-label="Switch to English">EN</button>
+        <details class="wk-music" id="wkMusic">
+          <summary class="wk-btn ghost">背景音乐</summary>
+          <div class="wk-music-controls">
+            <label for="wkMusicTrack">曲目</label>
+            <select id="wkMusicTrack"></select>
+            <audio id="wkMusicAudio" preload="none" hidden></audio>
+            <button id="wkMusicPlay" class="wk-btn ghost" type="button">播放</button>
+            <label for="wkMusicPosition">播放进度</label>
+            <input id="wkMusicPosition" type="range" min="0" max="0" step="0.1" value="0" disabled>
+            <label for="wkMusicVolume">音乐音量 <output id="wkMusicVolumeValue" for="wkMusicVolume">100%</output></label>
+            <input id="wkMusicVolume" type="range" min="0" max="100" step="1" value="100">
+            <label for="wkMusicOutput">音乐输出</label>
+            <select id="wkMusicOutput">
+              <option value="local">电脑扬声器</option>
+              <option value="obs">OBS 配乐源</option>
+            </select>
+            <button class="wk-btn ghost" id="wkMusicCopyObs" type="button" hidden>复制 OBS 配乐源地址</button>
+            <label><input id="wkMusicLoop" type="checkbox" checked> 循环</label>
+            <label for="wkMusicFile">导入本机音频</label>
+            <input id="wkMusicFile" type="file" accept="audio/*">
+            <span id="wkMusicStatus" role="status"></span>
+            <fieldset class="wk-music-scene">
+              <legend>场景配乐</legend>
+              <label for="wkMusicScene">播出场景</label>
+              <select id="wkMusicScene"></select>
+              <label for="wkMusicCue">切入时播放</label>
+              <select id="wkMusicCue"></select>
+            </fieldset>
+            <fieldset class="wk-music-scene">
+              <legend>本机混音监听</legend>
+              <button class="wk-btn ghost" id="wkMusicMic" type="button">开启麦克风＋音乐监听</button>
+              <span id="wkMusicMicStatus" role="status"></span>
+            </fieldset>
+            <fieldset class="wk-music-scene">
+              <legend>监听 OBS 节目音频</legend>
+              <label for="wkMusicReturnUrl">音频回传地址</label>
+              <input id="wkMusicReturnUrl" type="url" placeholder="https://…">
+              <button class="wk-btn ghost" id="wkMusicMonitor" type="button">用扬声器监听</button>
+              <audio id="wkMusicReturnAudio" aria-label="OBS 节目音频监听" controls preload="none" hidden></audio>
+              <span id="wkMusicMonitorStatus" role="status"></span>
+            </fieldset>
+          </div>
+        </details>
+        <button class="wk-btn ghost" id="wkPreviewToggle" hidden>收起预览</button>
+        <a class="wk-btn ghost" href="/obs/commentary" target="_blank" rel="noopener">OBS 预览</a>
+      </div>
+    </header>
+    <div class="pk-diag" id="pkDiag" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    <div class="wk-state" id="wkState" role="alert" aria-live="assertive" hidden>
+      <div class="wk-state-copy">
+        <b id="wkStateTitle">数据工作台加载失败</b>
+        <p id="wkStateText">生成器没有响应，当前页面的其他导航仍可使用。</p>
+      </div>
+      <div class="wk-state-actions">
+        <button class="wk-btn primary" id="wkStateRetry" type="button">重新加载</button>
+        <button class="wk-btn ghost" id="wkStateClose" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="wk-panes">
+      <section class="wk-pane on" id="pane-overview">
+        <div class="wk-ov">
+          <section class="wk-command" aria-labelledby="ovSeries">
+            <div class="wk-command-main">
+              <span class="wk-command-label">当前赛事</span>
+              <h2 id="ovSeries">还没有系列赛</h2>
+              <p class="wk-command-meta"><span id="ovStage">尚未开始</span><span>当前场次与直播状态由服务端同步</span></p>
+              <div class="wk-command-match">
+                <div class="wk-side blue"><span>蓝方</span><b id="ovBlue">蓝方</b></div>
+                <div class="wk-hero-score"><b id="ovScore">0 : 0</b><span id="ovScoreHint">大场比分</span></div>
+                <div class="wk-side red"><span>红方</span><b id="ovRed">红方</b></div>
+              </div>
+              <div class="wk-command-actions">
+                <button class="wk-btn primary" id="ovNext" data-go="data">打开对局数据</button>
+                <button class="wk-btn" data-go="bracket">查看赛程</button>
+                <button class="wk-btn" data-go="director">进入导播台</button>
+              </div>
+              <div class="wk-command-flow">
+                <div class="wk-command-flowhead"><b>比赛流程</b></div>
+                <div class="wk-workflow" id="wkWorkflow"></div>
+              </div>
+            </div>
+            <aside class="wk-command-side" aria-label="开播准备">
+              <div class="wk-command-sidehead"><span>开播准备</span><b id="wkCheckSum">正在检查</b></div>
+              <div class="wk-readiness" id="ovSceneReadiness"></div>
+              <details class="wk-command-checks">
+                <summary>查看数据检查</summary>
+                <div class="wk-checks" id="ovChecks"></div>
+              </details>
+              <p class="wk-command-note">先处理阻断项，再进入导播台推送。预检会随赛事数据更新。</p>
+            </aside>
+          </section>
+
+          <div class="wk-overview-grid">
+            <div class="wk-card">
+              <h3>OBS 浏览器源 <span class="wk-card-meta">1920 × 1080</span></h3>
+              <div class="wk-obs">
+                <div class="wk-obs-row"><span class="nm">比赛直播</span><code>/obs/game-live</code><button class="wk-copy" data-copy="/obs/game-live">复制</button></div>
+                <div class="wk-obs-row"><span class="nm">解说</span><code>/obs/commentary</code><button class="wk-copy" data-copy="/obs/commentary">复制</button></div>
+                <div class="wk-obs-row"><span class="nm">赛间板</span><code>/obs/interval</code><button class="wk-copy" data-copy="/obs/interval">复制</button></div>
+                <div class="wk-obs-row"><span class="nm">赛程图</span><code>/obs/bracket</code><button class="wk-copy" data-copy="/obs/bracket">复制</button></div>
+                <div class="wk-obs-row"><span class="nm">数据图</span><code>/obs/chart</code><button class="wk-copy" data-copy="/obs/chart">复制</button></div>
+                <div class="wk-obs-row"><span class="nm">宣传轮播</span><code>/obs/spotlight</code><button class="wk-copy" data-copy="/obs/spotlight">复制</button></div>
+              </div>
+            </div>
+            <div class="wk-card">
+              <h3>今天的状态</h3>
+              <div class="wk-stats">
+                <div class="wk-stat"><span>队伍</span><b id="ovTeamCount">0</b></div>
+                <div class="wk-stat"><span>已录局</span><b id="ovGameCount">0</b></div>
+                <div class="wk-stat"><span>在播场景</span><b class="sm" id="ovScene">暂无</b></div>
+                <div class="wk-stat"><span>服务端口</span><b class="sm" id="ovPort">未连接</b></div>
+              </div>
+              <div class="wk-note">概览每 30 秒刷新一次；顶栏的场次与在播状态走实时通道。</div>
+            </div>
+            <div class="wk-card wk-remote-card">
+              <h3>手机对局录入 <span class="wk-card-meta" id="remoteMode">仅本机</span></h3>
+              <div id="remoteAccessBody" class="wk-note">普通模式不开放局域网。关闭服务后重新运行「启动.bat」并选择手机远程模式。</div>
+            </div>
+            <details class="wk-guide wk-card">
+              <summary>第一次用？展开查看三步流程</summary>
+              <ol class="wk-steps">
+                <li><b>队伍库</b>建队、录选手名单；<b>赛程</b>填分组和抽签。</li>
+                <li>在赛程里点某场的 <b>录数据</b>，回对局页拖截图或手填。</li>
+                <li>录完点 <b>回填赛果</b>，再到导播台推送画面；OBS 源宽高填 1920×1080。</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </section>
+      <section class="wk-pane" id="pane-director">
+<div class="pkc-loading" id="pkcStartup"><progress aria-label="正在连接导播台"></progress><span role="status">正在连接导播台…</span></div>
+<section class="view on" id="view-director" style="padding:14px 16px">
+      <div class="view-head" style="margin-bottom:10px">
+        <span class="grow"></span>
+        <span class="director-push-feedback" id="pushState" role="status" aria-live="polite" aria-atomic="true">等待操作</span>
+        <span class="kv" id="workspaceSaveState" role="status"></span>
+
+      </div>
+      <details class="director-help"><summary>键盘操作</summary><p>数字 1 至 6 选择场景，Shift + P 推送，U 撤回，B 确认后切空白。空格用于滚动或操作当前控件。</p></details>
+
+      <div class="director">
+        <div class="card scenes" id="sceneList"></div>
+
+        <div class="card stage">
+          <div class="stage-top">
+            <div class="seg" role="group" aria-label="画面显示模式">
+              <button class="on" type="button" data-mode="preview" aria-pressed="true">预览</button>
+              <button type="button" data-mode="live" aria-pressed="false">实时</button>
+            </div>
+            <span class="grow"></span>
+            <span class="kv" id="stageHint" role="status" aria-live="polite" style="color:var(--muted);font-size:12.5px"></span>
+          </div>
+          <div class="stage-canvas">
+            <iframe id="stageFrame" title="导播台画面预览"></iframe>
+          </div>
+          <div class="stage-actions">
+            <button class="btn ghost" id="btnUndoPush" disabled>撤回上次推送</button>
+            <button class="btn ghost" id="btnDiscard">丢弃预览</button>
+            <button class="btn primary" id="btnPush" aria-keyshortcuts="Shift+P" disabled>推送到直播</button>
+          </div>
+        </div>
+
+        <div class="card ops">
+          <div class="ops-scene-hint" id="opsSceneHint">当前场景：未选择</div>
+          <details class="director-checks"><summary>检查全部场景的开播准备</summary><div class="director-readiness wk-readiness" id="directorReadiness"></div></details>
+          <div class="bp-ops" id="bpOps">
+            <h2>BP 操作台</h2>
+            <details class="ops-fold">
+              <summary>上方三条宣传栏</summary>
+              <p class="kv">每栏可放图片、文案或两者。空栏仅在预览中显示占位。</p>
+              <fieldset data-bp-promo="promo1">
+                <legend>宣传栏 1</legend>
+                <label>文案 <input type="text" maxlength="100" data-promo-text /></label>
+                <label>上传图片 <input type="file" accept="image/png,image/jpeg,image/webp" data-promo-file /></label>
+                <button type="button" class="btn ghost" data-promo-clear>清空</button>
+                <p class="kv" role="status" data-promo-status></p>
+              </fieldset>
+              <fieldset data-bp-promo="promo2">
+                <legend>宣传栏 2</legend>
+                <label>文案 <input type="text" maxlength="100" data-promo-text /></label>
+                <label>上传图片 <input type="file" accept="image/png,image/jpeg,image/webp" data-promo-file /></label>
+                <button type="button" class="btn ghost" data-promo-clear>清空</button>
+                <p class="kv" role="status" data-promo-status></p>
+              </fieldset>
+              <fieldset data-bp-promo="promo3">
+                <legend>宣传栏 3</legend>
+                <label>文案 <input type="text" maxlength="100" data-promo-text /></label>
+                <label>上传图片 <input type="file" accept="image/png,image/jpeg,image/webp" data-promo-file /></label>
+                <button type="button" class="btn ghost" data-promo-clear>清空</button>
+                <p class="kv" role="status" data-promo-status></p>
+              </fieldset>
+            </details>
+            <details class="ops-fold">
+              <summary>BP 背景图</summary>
+              <div class="row">
+                <label>上传或替换图片 <input id="bpBackgroundFile" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+                <button class="btn ghost" id="bpBackgroundReset" type="button" disabled>恢复默认背景</button>
+              </div>
+              <p class="kv">支持 PNG、JPEG、WebP，最大 4 MiB。推送后应用到直播。</p>
+              <fieldset id="bpBackgroundControls" disabled>
+                <legend>画面调整</legend>
+                <label class="row">适配
+                  <select id="bpBackgroundFit"><option value="cover">铺满</option><option value="contain">完整显示</option></select>
+                </label>
+                <label class="row">缩放 <input id="bpBackgroundZoom" type="range" min="100" max="220" value="100" /></label>
+                <label class="row">水平位置 <input id="bpBackgroundX" type="range" min="0" max="100" value="50" /></label>
+                <label class="row">垂直位置 <input id="bpBackgroundY" type="range" min="0" max="100" value="50" /></label>
+              </fieldset>
+              <p class="kv" id="bpBackgroundStatus" role="status"></p>
+            </details>
+            <div class="bp-teams">
+              <span id="bpBlue">蓝方</span>
+              <span id="bpRed">红方</span>
+            </div>
+            <div class="bp-stat" id="bpStat" role="status">未开始</div>
+            <div class="row">
+              <button class="btn primary" id="bpStart">开始 BP</button>
+              <button class="btn ghost" type="button" data-swap-match-sides>交换红蓝</button>
+            </div>
+            <p class="kv" id="bpDataSync" role="status"></p>
+            <fieldset id="bpFinishedActions" class="bp-finished-actions" hidden>
+              <legend>本局 BP 已完成</legend>
+              <div class="row">
+                <button class="btn primary" type="button" id="bpGoLineup">预览阵容</button>
+                <button class="btn primary" type="button" id="bpGoGameLive">预览比赛直播</button>
+                <button class="btn ghost" type="button" id="bpNextGame">下一局 BP</button>
+              </div>
+            </fieldset>
+            <button class="btn ghost" type="button" id="bpSaveData" hidden>重试同步对局数据</button>
+            <details class="ops-fold" id="bpLaneEdit">
+              <summary>编辑本局英雄分路</summary>
+              <div id="bpLaneFields"></div>
+            </details>
+            <div class="bp-picked" id="bpPicked">未选英雄</div>
+            <div class="row">
+              <button class="btn primary" id="bpLock" disabled>锁定禁用</button>
+              <button class="btn" id="bpEmpty">空 Ban</button>
+            </div>
+            <div class="row">
+              <button class="btn" id="bpUndo" disabled>撤回</button>
+              <button class="btn" id="bpRedo" disabled>重做</button>
+              <button class="btn ghost" id="bpResetAll">重置本局</button>
+            </div>
+            <input type="search" aria-label="搜索英雄" class="bp-search" id="bpSearch" placeholder="搜索英雄，支持拼音" />
+            <div class="bp-grid" id="bpGrid"></div>
+          </div>
+
+          <div id="opsTimer" class="scene-ops">
+            <h2>现场操作 · 点击即生效</h2>
+            <div class="row">
+              <input type="number" id="mm" min="0" max="99" value="5" /> <span class="kv">分</span>
+              <input type="number" id="ss" min="0" max="59" value="0" /> <span class="kv">秒</span>
+            </div>
+            <div class="row">
+              <button class="btn" id="btnStart">开始</button>
+              <button class="btn" id="btnPause">暂停</button>
+              <button class="btn" id="btnResume">继续</button>
+              <button class="btn" id="btnResetTimer">重置</button>
+            </div>
+            <div class="kv" id="timerState">准备开始</div>
+            <label class="row">
+              <input type="checkbox" id="ivAutoStart" /> 推送切入赛间时自动开始计时
+            </label>
+            <label class="row">
+              自动计时时长
+              <input type="number" id="ivAutoStartSeconds" min="1" max="5999" step="1" value="300" disabled /> 秒
+            </label>
+          </div>
+
+          <div id="opsInterval" class="scene-ops">
+            <h2>赛间板</h2>
+            <div class="row">
+              <select id="ivBlue" style="flex:1"></select> <span class="kv">蓝方</span>
+            </div>
+            <div class="row" id="ivBlueLanes" style="margin-top:5px"></div>
+            <div class="row" style="margin-top:5px">
+              <select id="ivRed" style="flex:1"></select> <span class="kv">红方</span>
+            </div>
+            <div class="row" id="ivRedLanes" style="margin-top:5px"></div>
+            <div class="row" style="margin-top:5px">
+              <input type="text" id="ivBlueSub" list="ivBlueSubs" placeholder="蓝方第6人（可选）" style="flex:1" />
+              <select id="ivBlueSubLane" style="width:92px"><option value="">主选分路</option><option>上单</option><option>对抗路</option><option>打野</option><option>中路</option><option>发育路</option><option>游走</option><option>补位</option></select>
+            </div>
+            <div class="row" style="margin-top:5px">
+              <input type="text" id="ivRedSub" list="ivRedSubs" placeholder="红方第6人（可选）" style="flex:1" />
+              <select id="ivRedSubLane" style="width:92px"><option value="">主选分路</option><option>上单</option><option>对抗路</option><option>打野</option><option>中路</option><option>发育路</option><option>游走</option><option>补位</option></select>
+            </div>
+            <datalist id="ivBlueSubs"></datalist>
+            <datalist id="ivRedSubs"></datalist>
+            <input type="text" id="ivTitle" placeholder="底部标题，留空则不显示" style="width:100%;margin-top:7px" />
+            <div class="row" style="margin-top:7px">
+              <input type="text" id="ivCaption" placeholder="倒计时下方文案" style="flex:1" value="距离比赛开始还有" />
+            </div>
+            <label class="kv" style="display:flex;align-items:center;gap:6px;margin-top:7px">
+              <input type="checkbox" id="ivReal" checked /> 显示选手真实姓名
+            </label>
+            <label class="kv" style="display:flex;align-items:center;gap:6px;margin-top:5px">
+              <input type="checkbox" id="ivFollow" checked /> 跟随当前场次
+            </label>
+            <div class="kv" style="margin-top:5px;color:var(--muted)">名单修改需推送，倒计时控制即时生效。</div>
+          </div>
+
+          <div class="bk-ops" id="bracketOps">
+            <h2>赛程图</h2>
+            <label class="kv" for="bracketPicture">播出画面</label>
+            <select id="bracketPicture">
+              <option value="draw">抽签直播</option>
+              <option value="bk16">16 强对阵图</option>
+              <option value="bkde">八强双败图</option>
+              <option value="bkall">总览长图</option>
+            </select>
+            <p class="kv" id="bracketPictureStatus" role="status"></p>
+            <div class="row" style="margin-top:8px">
+              <button type="button" class="btn ghost" data-go="bracket">打开淘汰赛赛程</button>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn" id="btnBkReplay">重播最近落位</button>
+            </div>
+            <div class="kv" style="margin-top:5px;color:var(--muted)">选择画面后推送到直播。分组、落位和比分更新会实时同步。</div>
+          </div>
+
+          <div class="chart-ops" id="chartOps">
+            <h2>数据图轮播</h2>
+            <div class="kv" id="chartStatus" role="status">尚未推送本局数据图</div>
+            <div class="chart-list" id="chartList"></div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn primary" id="btnChartPush">播放本局数据图</button>
+              <button class="btn" id="btnChartPrepare">仅准备预览</button>
+              <button class="btn" id="btnChartAir" disabled>切到直播端</button>
+            </div>
+            <div class="row" style="margin-top:6px">
+              <span class="kv">间隔</span>
+              <select id="chartInterval" style="flex:1">
+                <option value="5000">5 秒</option>
+                <option value="8000" selected>8 秒</option>
+                <option value="10000">10 秒</option>
+                <option value="15000">15 秒</option>
+                <option value="20000">20 秒</option>
+                <option value="30000">30 秒</option>
+                <option value="45000">45 秒</option>
+              </select>
+            </div>
+            <div class="row">
+              <button class="btn" id="btnChartPrev">上一张</button>
+              <button class="btn" id="btnChartToggle">开始轮播</button>
+              <button class="btn" id="btnChartNext">下一张</button>
+            </div>
+            <div class="kv" style="margin-top:5px;color:var(--muted)">点击“播放本局数据图”自动准备五路对位图和总览、切到直播并轮播；仅准备预览不会切换直播。点击图名可直接跳转。</div>
+            <div class="row" style="margin-top:6px">
+              <button type="button" class="btn ghost" data-go="data">打开对局数据</button>
+            </div>
+          </div>
+
+          <div class="chart-ops" id="spotlightOps">
+            <h2>选手宣传轮播</h2>
+            <div class="kv" id="spotlightStatus">填写名单后可直接推送。</div>
+            <details style="margin-top:8px"><summary class="kv">当前画面预览</summary><canvas id="spotlightDraftPreview" width="1920" height="1080" style="display:block;width:100%;aspect-ratio:16/9;margin-top:6px;border:1px solid var(--line);border-radius:8px"></canvas></details>
+            <details style="margin-top:8px" id="spotlightEditorDetails"><summary class="kv">编辑双方名单与代表英雄</summary><div id="spotlightRoster" style="margin-top:8px"></div></details>
+            <div class="row" style="margin-top:8px"><button class="btn primary" id="btnSpotlightPush">推送名单并切到直播</button><button class="btn" id="btnSpotlightExport">导出当前画面 PNG</button></div>
+            <div class="row" style="margin-top:8px"><button class="btn" id="spotlightPrev">上一位</button><button class="btn" id="spotlightToggle">开始轮播</button><button class="btn" id="spotlightNext">下一位</button></div>
+            <div class="row" style="margin-top:6px"><span class="kv">轮播间隔</span><select id="spotlightInterval"><option value="5000">5 秒</option><option value="8000">8 秒</option><option value="10000">10 秒</option><option value="15000">15 秒</option><option value="30000">30 秒</option></select></div>
+            <div class="kv" style="margin-top:5px">编辑、推送、切位、播放与导出都可在导播台完成。</div>
+          </div>
+
+
+
+          <div id="peakOps" class="scene-ops">
+            <h2>巅峰对决</h2>
+            <form id="peakForm">
+              <div id="peakLineup" class="peak-lineup"></div>
+              <datalist id="peakHeroes"></datalist>
+              <div class="peak-actions">
+                <button type="submit" class="btn" id="peakSave">保存阵容到预览</button>
+                <label for="peakPreviewLane">预览分路</label>
+                <select id="peakPreviewLane"></select>
+              </div>
+            </form>
+            <p id="peakProgress" role="status"></p>
+            <div class="peak-actions">
+              <button type="button" class="btn" id="peakNext" disabled>揭晓对抗路</button>
+              <button type="button" class="btn ghost" id="peakReset" disabled>重置揭晓</button>
+            </div>
+            <p id="peakFeedback" class="kv" role="status"></p>
+          </div>
+          <div id="gameLiveOps" class="scene-ops">
+            <label class="kv" for="gameCaptureSource">比赛画面来源（本机）</label>
+            <select id="gameCaptureSource">
+              <option value="auto">默认配置</option>
+              <option value="camera">iPhoneMirror 虚拟摄像头</option>
+              <option value="usb">iPhoneMirror · MediaMTX</option>
+              <option value="off">仅赛事包装</option>
+            </select>
+            <button type="button" class="btn ghost" id="gameCameraConnect" hidden>授权并连接投屏</button>
+            <a id="gameCaptureTest" href="http://127.0.0.1:8889/pkc-game" target="_blank" rel="noopener noreferrer" hidden>打开本机播放器检查信号</a>
+            <p class="kv" id="gameCaptureStatus" role="status"></p>
+            <label class="kv" for="gameLiveBackground">直播背景</label>
+            <select id="gameLiveBackground" disabled></select>
+            <p class="kv" id="gameLiveCapture"></p>
+            <p id="gameLiveScore" role="status"></p>
+            <button type="button" class="btn ghost" data-swap-match-sides>交换红蓝</button>
+            <p class="kv" id="gameLiveFeedback" role="status"></p>
+          </div>
+          <div id="opsGeneric" class="scene-ops">
+            <h2>这个场景没有额外面板</h2>
+            <div class="kv">切到「解说 / 赛间 / 赛程图 / 数据图」时，这里会出现对应操作。</div>
+          </div>
+
+          <div class="commentary-ops scene-ops" id="commentaryOps">
+            <button type="button" class="btn ghost" data-swap-match-sides>交换红蓝</button>
+            <h2>解说画面</h2>
+            <details class="director-help"><summary>比分与赛制填写说明</summary><p>选定场次后，红蓝方队名和已赢局数自动跟随比赛数据。未选定场次时可手填比分。赛制选“自动”时按当前赛程阶段判断 BO5 或 BO7。</p></details>
+            <input type="text" id="cmTitle" placeholder="主标题" style="margin-top:7px" />
+            <div class="row" style="margin-top:6px;align-items:center">
+              <span class="kv">解说阶段</span>
+              <select id="cmStage" style="flex:1">
+                <option value="赛前解说">赛前解说</option>
+                <option value="局间解说">局间解说</option>
+                <option value="赛后解说">赛后解说</option>
+                <option value="__custom__">自定义（用下方副标题）</option>
+              </select>
+            </div>
+            <input type="text" id="cmSubtitle" placeholder="副标题（选自定义时填写）" style="margin-top:6px" />
+            <div class="cm-banner-box">
+              <div class="cm-banner-head" id="cmScoreHeading">大场比分（导播手填）</div>
+              <div class="row" style="align-items:center;gap:6px">
+                <input type="number" id="cmScoreBlue" min="0" max="4" step="1" value="0" style="width:64px" title="蓝方已赢局数" />
+                <span class="kv" style="font-size:16px">:</span>
+                <input type="number" id="cmScoreRed" min="0" max="4" step="1" value="0" style="width:64px" title="红方已赢局数" />
+                <select id="cmBo" style="flex:1;margin-left:6px">
+                  <option value="auto">赛制自动</option>
+                  <option value="3">BO3</option>
+                  <option value="5">BO5</option>
+                  <option value="7">BO7</option>
+                  <option value="0">不显示 BO</option>
+                </select>
+              </div>
+              <div class="row" style="margin-top:6px">
+                <button class="btn ghost" id="cmBluePlus">蓝方 +1</button>
+                <button class="btn ghost" id="cmRedPlus">红方 +1</button>
+                <button class="btn ghost" id="cmScoreZero">清零</button>
+              </div>
+            </div>
+            <div class="row" style="margin-top:7px;align-items:center">
+              <span class="kv">解说人数</span>
+              <select id="cmCount" style="width:96px">
+                <option value="1">1 位</option>
+                <option value="2">2 位</option>
+                <option value="3" selected>3 位</option>
+              </select>
+            </div>
+            <div class="cm-person cm-left">
+              <input type="text" id="cmLeftName" placeholder="左解说" style="flex:1" />
+              <input type="text" id="cmLeftRole" placeholder="身份" style="width:92px" />
+            </div>
+            <div class="cm-person cm-center">
+              <input type="text" id="cmCenterName" placeholder="中间嘉宾" style="flex:1" />
+              <input type="text" id="cmCenterRole" placeholder="身份" style="width:92px" />
+            </div>
+            <div class="cm-person cm-right">
+              <input type="text" id="cmRightName" placeholder="右解说" style="flex:1" />
+              <input type="text" id="cmRightRole" placeholder="身份" style="width:92px" />
+            </div>
+            <details class="ops-fold" open>
+            <summary>底部横幅与成就</summary>
+            <div class="cm-banner-box">
+              <details class="cm-rate" id="cmRatePanel">
+                <summary>英雄胜率</summary>
+                <form class="cm-rate-form" id="cmRateForm">
+                  <label class="cm-rate-field">队伍
+                    <select id="cmRateTeam" required><option value="">选择队伍</option></select>
+                  </label>
+                  <label class="cm-rate-field">英雄
+                    <input id="cmRateHero" type="text" list="cmHeroList" required autocomplete="off" />
+                  </label>
+                  <button class="btn primary" id="cmAchLookup" type="submit">查胜率</button>
+                </form>
+                <div class="row">
+                  <div class="lookup-msg cm-rate-result" id="cmLookupMsg" role="status"></div>
+                  <button class="btn ghost" id="cmLookupRetry" type="button" hidden>重试</button>
+                </div>
+                <fieldset id="cmRateResult" hidden>
+                  <label class="cm-rate-field">展示选手（可选）
+                    <select id="cmRatePlayer" disabled><option value="">不展示选手</option></select>
+                  </label>
+                  <details class="cm-rate">
+                    <summary>编辑横幅</summary>
+                    <label class="sw"><input id="cmRateVisible" type="checkbox"> 显示横幅</label>
+                    <label class="cm-rate-field">标题 <input id="cmRateTitle" type="text" /></label>
+                    <label class="cm-rate-field">说明 <input id="cmRateContent" type="text" /></label>
+                    <div class="cm-rate-form">
+                      <label class="cm-rate-field">胜率（%） <input id="cmRateValue" type="text" inputmode="decimal" /></label>
+                      <label class="cm-rate-field">出场数 <input id="cmRateGames" type="text" inputmode="numeric" /></label>
+                    </div>
+                  </details>
+                </fieldset>
+              </details>
+              <div class="cm-banner-standard">
+              <div class="row" style="align-items:center">
+                <label class="sw"><input type="checkbox" id="cmBannerOn"> 显示</label>
+                <select id="cmBannerType" style="flex:1">
+                  <option value="substitution">换人</option>
+                  <option value="achievement">赛事成就</option>
+                </select>
+              </div>
+              <select id="cmBannerTeam" style="margin-top:6px"></select>
+              <div id="cmBannerSub">
+                <div class="row" style="margin-top:6px">
+                  <select id="cmBannerLane" style="width:118px">
+                    <option value="上单">上单换人</option>
+                    <option value="打野" selected>打野换人</option>
+                    <option value="中路">中路换人</option>
+                    <option value="发育路">发育路换人</option>
+                    <option value="游走">游走换人</option>
+                  </select>
+                  <input type="text" id="cmBannerOut" placeholder="下场选手" style="flex:1" />
+                </div>
+                <input type="text" id="cmBannerIn" placeholder="上场选手" style="margin-top:6px" />
+              </div>
+              <div id="cmBannerAch" class="cm-ach-editor off">
+                <label>成就队伍<select id="cmAchTeam"></select></label>
+                <label>成就来源
+                  <select id="cmAchPreset">
+                    <option value="custom">手动填写</option>
+                    <option value="wins">本届大场胜场</option>
+                    <option value="streak">本届大场连胜</option>
+                    <option value="hero">英雄出场与胜率</option>
+                  </select>
+                </label>
+                <button class="btn ghost" type="button" id="cmAchLookupData" hidden>读取赛事数据</button>
+                <label>成就标题<input type="text" id="cmAchTitle" /></label>
+                <label>说明<textarea id="cmAchContent" rows="2"></textarea></label>
+                <div class="cm-ach-fields">
+                  <label>选手（可选）<input id="cmAchPlayer" list="cmPlayerList" /></label>
+                  <label>英雄（可选）<input id="cmAchHero" list="cmHeroList" /></label>
+                  <label>胜率（%）<input id="cmAchRate" inputmode="decimal" /></label>
+                  <label>出场局数<input id="cmAchGames" inputmode="numeric" /></label>
+                </div>
+                <datalist id="cmHeroList"></datalist>
+                <datalist id="cmPlayerList"></datalist>
+                <div class="cm-ach-preview"><small>草稿预览</small><strong id="cmAchPreviewTitle"></strong><span id="cmAchPreviewContent"></span></div>
+                <button class="btn primary" type="button" id="cmAchStage" disabled>送入场景预览</button>
+                <div class="kv" id="cmAchStatus" role="status">选择数据来源，或直接手动填写。</div>
+              </div>
+              </div>
+            </div>
+            </details>
+            <div class="kv" style="margin-top:6px;color:var(--muted)">头像先用首字圆形占位；改完点右上角「推送到直播端」上线。</div>
+          </div>
+
+          <details class="ops-fold">
+            <summary>OBS 浏览器源</summary>
+            <div class="kv">在播场景：<b id="onAirScene">暂无</b></div>
+            <div class="kv" style="margin:7px 0">把下面的地址粘进 OBS 的「浏览器」源，宽 1920 高 1080：</div>
+            <button type="button" class="btn ghost" id="btnRotateObs">重置 OBS 播放凭证</button>
+            <code id="obsUrl">尚未生成</code>
+            <div class="row" style="margin-top:9px">
+              <button class="btn ghost" id="btnCopyObs">复制地址</button>
+              <a class="btn ghost" id="btnOpenObs" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">打开预览</a>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+      </section>
+      <section class="wk-pane" id="pane-engine">
+        <iframe id="genFrame" title="数据图生成器"></iframe>
+      </section>
+      <section class="wk-pane" id="pane-herostats">
+        <iframe id="herostatsFrame" data-src="/herostats" title="英雄胜率"></iframe>
+      </section>
+      <section class="wk-pane" id="pane-season">
+        <iframe id="seasonFrame" data-src="/season" title="赛季仪表盘"></iframe>
+      </section>
+      <section class="wk-pane" id="pane-promo">
+        <iframe id="promoFrame" data-src="/promo" title="赛前宣传图"></iframe>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="/assets/pkc-spotlight.js"></script>
+<script src="/assets/director-chart-flow.js"></script>
+<script src="/assets/director-countdown.js"></script>
+<script src="/assets/pkc-summoner.js"></script>
+<script src="/assets/director-music.js"></script>
+<script>
+
+"use strict";
+/* 包进 IIFE：本脚本与 chart-core.js 同处一个全局脚本作用域，
+   若在顶层声明 const $ 会与 chart-core 的 $ 冲突，
+   导致整块脚本语法错误、一行都不执行。 */
+(function () {
+const $ = (id) => document.getElementById(id);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const LANES = ["上单", "打野", "中路", "发育路", "游走"];
+
+/* ================= 视图切换 ================= */
+function showView(name) {
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + name));
+  if (name === "teams") loadTeams();
+}
+document.querySelectorAll(".nav-item").forEach(b => {
+  b.onclick = () => showView(b.dataset.view);
+});
+
+/* ================= 导播状态 ================= */
+let state = null;
+let stageMode = "preview";
+
+async function sendDirectorRequest(action, body, { rememberScene = true } = {}) {
+  const json = JSON.stringify(action === "scene" ? { ...body, rememberScene } : body || {});
+  const res = await fetch("/api/director/" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: json,
+    keepalive: json.length <= 12000,
+  });
+  const data = await res.json();
+  if (data.workspaceSaveFailed) {
+    $("workspaceSaveState").textContent = "云端保存失败，当前更改仍在导播台";
+  } else if (res.ok && typeof document !== "undefined" && !Object.keys(pendingDraft).length) {
+    $("workspaceSaveState").textContent = "";
+  }
+  if (action === "push" && !data.error) {
+    stageMode = "live";
+    document.querySelectorAll(".seg button").forEach((button) => {
+      const selected = button.dataset.mode === "live";
+      button.classList.toggle("on", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+  }
+  return data;
+}
+
+const draftWriteKey = "pkc.director.pendingDraft";
+let pendingDraft = {};
+try { pendingDraft = JSON.parse(localStorage.getItem(draftWriteKey)) || {}; } catch {}
+let settingsWrite = Promise.resolve();
+
+function post(action, body, options) {
+  if (action !== "settings") {
+    if (["push", "discard", "undo-push"].includes(action)) {
+      const guarded={...body,expected:body?.expected??state?.actionToken};
+      return settingsWrite.then(() => sendDirectorRequest(action, guarded, options));
+    }
+    return sendDirectorRequest(action, body, options);
+  }
+  const key = "settings:" + body.id;
+  const previous = pendingDraft[key]?.value || {};
+  const patch = { ...previous, ...body.patch };
+  for (const field of ["banner", "score"]) {
+    if (body.patch[field]) patch[field] = { ...previous[field], ...body.patch[field] };
+  }
+  const entry = { value: patch };
+  pendingDraft[key] = entry;
+  rememberPendingDraft();
+  const request = settingsWrite.then(async () => {
+    try {
+      const result = await sendDirectorRequest(action, { id: body.id, patch });
+      if (options?.requireSaved && (result.workspaceSaveFailed || result.error)) throw new Error("settings_save_failed");
+      if (!result.workspaceSaveFailed && !result.error && pendingDraft[key] === entry) {
+        delete pendingDraft[key];
+        rememberPendingDraft();
+        if (!Object.keys(pendingDraft).length) $("workspaceSaveState").textContent = "";
+      }
+      return result;
+    } catch (error) {
+      if (options?.requireSaved) {
+        if (pendingDraft[key] === entry) {
+          if (previous && Object.keys(previous).length) pendingDraft[key] = { value:previous };
+          else delete pendingDraft[key];
+          rememberPendingDraft();
+        }
+        throw error;
+      }
+      $("workspaceSaveState").textContent = "设置尚未同步，刷新后会重试";
+      return state;
+    }
+  });
+  settingsWrite = request.catch(() => {});
+  return request;
+}
+
+function rememberPendingDraft() {
+  try { localStorage.setItem(draftWriteKey, JSON.stringify(pendingDraft)); } catch {}
+}
+
+function saveDirectorDraft(section, value) {
+  const entry = { value };
+  pendingDraft[section] = entry;
+  rememberPendingDraft();
+  settingsWrite = settingsWrite.then(async () => {
+    if (pendingDraft[section] !== entry) return;
+    try {
+      const result = await post("draft", { section, value });
+      if (result.workspaceSaveFailed || result.error) throw new Error("draft_save_failed");
+      if (pendingDraft[section] === entry) {
+        delete pendingDraft[section];
+        rememberPendingDraft();
+        if (!Object.keys(pendingDraft).length) $("workspaceSaveState").textContent = "";
+      }
+    } catch {
+      if (pendingDraft[section] === entry) $("workspaceSaveState").textContent = "草稿尚未同步，刷新后会重试";
+    }
+  });
+  return settingsWrite;
+}
+
+function restoreDirectorDraft(saved = {}) {
+  const timer = pendingDraft.timer?.value ?? saved.timer;
+  if (timer) {
+    $("mm").value = timer.minutes;
+    $("ss").value = timer.seconds;
+  }
+  const spotlight = pendingDraft.spotlight ? pendingDraft.spotlight.value : saved.spotlight;
+  if (spotlight) {
+    ensureSpotlightEditor();
+    $("spotlightRoster").dataset.dirty = "true";
+    writeSpotlightEditor(spotlight);
+  }
+  for (const section of ["timer", "spotlight"]) {
+    if (pendingDraft[section]) saveDirectorDraft(section, pendingDraft[section].value);
+  }
+}
+
+async function postPush(force = false) {
+  const expected=state?.actionToken;
+  let data = await post("push", { force, expected });
+  if (data && ["blank_confirm_required", "readiness_blocked"].includes(data.error) && !force) {
+    const reason = data.message || "当前场景预检未通过。";
+    if (!confirm(reason + "\n\n确认仍要推送到直播端？")) return null;
+    data = await post("push", { force: true, expected });
+  }
+  if (data && data.error) {
+    reportDirectorActionError(data);
+    return null;
+  }
+  return data;
+}
+
+function reportDirectorActionError(data) {
+  const message=data.message||data.error||"操作失败，请重试。";
+  directorActionNotice=message;
+  $("pushState").textContent=message;
+  window.__pkSay?.(message);
+  if(data.state?.preview && data.state?.onAir) {
+    fetch("/api/director/state",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("refresh_failed");return r.json();}).then(next=>{if(next.preview&&next.onAir){state=next;paint();syncFrame();}}).catch(()=>{});
+  }
+}
+
+let directorActionNotice = "";
+let pushBusy = false;
+let chartSyncIssue = null;
+let chartDeliveryStatus = null;
+function springChartStatus(receipt,seriesId) {
+  const retry=receipt?.springRetryQueued===true;
+  switch(receipt?.springDelivery){
+    case "delivered": return "官网已确认最终赛果及统计图；积分到账以积分流水为准";
+    case "awaiting_final": return "官网已收到统计图，待最终赛果"+(retry?"后自动结算":"，赛果补齐后重新同步");
+    case "unavailable": return retry?"图已存储，官网同步待自动重试":"图已存储，官网暂未确认，请重新同步";
+    case "unmapped": return "图已存储，尚未绑定 OA 正式场次；请主席核对绑定";
+    case "mapping_conflict": return "图已存储，OA 场次/版本不一致；请主席核对";
+    case "correction_pending": return "官网已收到争议赛果，待主席核对；不会重复入账";
+    case "correction_accepted": return "官网已确认更正";
+    case "correction_rejected": return "官网已拒绝更正，原赛果保留";
+    case "correction_superseded": return "更正已失效，按 OA 当前赛果处理";
+    case "no_chart": case "unknown_game": return "图已存储但比赛记录未确认；请核对本局再同步";
+    default:return seriesId==="2027-spring"?"图已存储，官网同步状态未确认；请核对":"图已存储";
+  }
+}
+async function pushCurrent(force = false) {
+  if (pushBusy || !state?.actionToken) return false;
+  directorActionNotice="";
+  pushBusy = true;
+  const button = $("btnPush");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "正在推送…";
+  try {
+    const next = await postPush(force);
+    if (!next) return false;
+    state = next;
+    paint();
+    syncFrame();
+    if (next.onAir?.scene === "chart" && next.live?.chartPlaylist?.items?.length) {
+      try {
+        const api = await prepareChartEngine();
+        const receipt=await api.publishLiveCharts(next.live.chartPlaylist.items);
+        chartSyncIssue = null;
+        const item=next.live.chartPlaylist.items[0],message=springChartStatus(receipt,item.seriesId);
+        chartDeliveryStatus=message?{seriesId:item.seriesId,gameId:item.game?.id,message}:null;
+      } catch (error) {
+        const item = next.live.chartPlaylist.items[0];
+        chartSyncIssue = {seriesId:item.seriesId, gameId:item.game?.id,
+          message:"直播画面已切换，统计图同步未确认。" + error.message};
+        window.__pkSay?.(chartSyncIssue.message);
+      }
+      paintChartOps();
+    }
+    return true;
+  } catch (error) {
+    directorActionNotice="推送失败，请核对当前画面后重试：" + error.message;
+    $("pushState").textContent = directorActionNotice;
+    if (window.__pkSay) window.__pkSay("推送失败，请检查连接后重试");
+    return false;
+  } finally {
+    pushBusy = false;
+    button.disabled = false;
+    button.setAttribute("aria-busy", "false");
+    updatePushLabel();
+  }
+}
+
+function updatePushLabel() {
+  const preview = state?.scenes?.find((scene) => scene.id === state.preview.scene);
+  if (pushBusy) return;
+  $("btnPush").disabled = !state?.actionToken;
+  $("btnPush").textContent = preview ? "推送「" + preview.label + "」到直播" : "推送到直播";
+}
+
+function paintScenes() {
+  if (!state) return;
+  const { preview, onAir, scenes } = state;
+  const box = $("sceneList");
+  const key = JSON.stringify([scenes, preview.scene, onAir.scene]);
+  if (box.dataset.renderKey === key) return;
+  box.dataset.renderKey = key;
+  const focusedScene = box.contains(document.activeElement) ? document.activeElement.dataset.scene : "";
+  box.replaceChildren();
+  const cap = document.createElement("div");
+  cap.className = "cap";
+  cap.textContent = "直播场景";
+  box.append(cap);
+
+  const GROUP = { bp: "赛中", peak: "赛中", lineup: "赛中", commentary: "赛前", interval: "赛前", spotlight: "赛前", "game-live": "赛中", bracket: "赛中", chart: "赛后", blank: "其他" };
+  const ORDER = { commentary: 0, interval: 1, spotlight: 2, bp: 3, peak: 4, lineup: 5, "game-live": 6, bracket: 7, chart: 8, blank: 9 };
+  const sorted = scenes.slice().sort((a, b) => (ORDER[a.id] ?? 99) - (ORDER[b.id] ?? 99));
+  let lastGroup = "";
+  for (const s of sorted) {
+    const group = GROUP[s.id] || "其他";
+    if (group !== lastGroup) {
+      const gh = document.createElement("div");
+      gh.className = "cap";
+      gh.textContent = group;
+      box.append(gh);
+      lastGroup = group;
+    }
+    const b = document.createElement("button");
+    b.className = "scene";
+    b.dataset.scene = s.id;
+    const selected = s.id === preview.scene;
+    if (selected) b.classList.add("on");
+    b.setAttribute("aria-pressed", String(selected));
+    b.textContent = "";
+    const label = document.createElement("span");
+    label.className = "scene-label";
+    label.textContent = s.label;
+    b.append(label);
+    const hotkeyIndex = HOTKEY_SCENES.indexOf(s.id);
+    if (hotkeyIndex >= 0) {
+      const key = document.createElement("span");
+      key.className = "scene-key";
+      key.textContent = String(hotkeyIndex + 1);
+      b.append(key);
+    }
+    if (s.id === onAir.scene) {
+      const tag = document.createElement("span");
+      tag.className = "live";
+      tag.textContent = "直播中";
+      b.append(tag);
+    }
+    b.onclick = async () => {
+      state = await post("scene", { id: s.id });
+      document.querySelector('.seg button[data-mode="preview"]').click();
+      paint();
+      syncFrame();
+    };
+    box.append(b);
+    if (s.id === focusedScene) b.focus({ preventScroll: true });
+  }
+  const tip = document.createElement("div");
+  tip.className = "hotkey-legend";
+  tip.style.marginTop = "10px";
+  tip.style.paddingTop = "8px";
+  tip.style.lineHeight = "1.7";
+  tip.textContent = "选好场景后，在上方推送。";
+  box.append(tip);
+}
+
+function paint() {
+  if (!state) return;
+  const { preview, onAir, live, isPreviewDirty } = state;
+  const scenes = state.scenes || [];
+  syncMatchSideControls(live.context);
+  window.PKCDirectorMusic?.update(scenes, onAir.scene, live?.musicCues);
+
+  $("btnDiscard").disabled = !isPreviewDirty;
+  const undo = $("btnUndoPush");
+  if (undo) undo.disabled = !state.canUndoPush;
+  updatePushLabel();
+
+  const onAirLabel = (scenes.find(s => s.id === onAir.scene) || {}).label || onAir.scene;
+  const previewLabel = scenes.find(s => s.id === preview.scene)?.label || preview.scene;
+  $("pushState").textContent = directorActionNotice || ("正在播出：" + onAirLabel + " · "
+    + (isPreviewDirty ? "待推送：" : "当前预览：") + previewLabel);
+  $("onAirScene").textContent = onAirLabel;
+  const obs = new URL("/obs/" + onAir.scene, location.origin);
+  if (onAir.scene === "game-live" && gameCaptureSource === "usb") obs.searchParams.set("usb", "1");
+  if (onAir.scene === "game-live" && ["camera", "off"].includes(gameCaptureSource)) obs.searchParams.set("capture", "off");
+  $("obsUrl").textContent = obs;
+  $("btnOpenObs").href = obs;
+
+  updateDirectorClock(preview.scene === "interval" ? live?.countdown : null);
+
+  paintScenes();
+  paintBpOps();
+  paintOps(preview, scenes);
+  if ($("bracketOps")) $("bracketOps").classList.toggle("on", preview.scene === "bracket");
+  if (preview.scene === "bracket") paintBracketPicture();
+  paintChartOps();
+  paintSpotlightOps();
+  syncIvForm();
+  syncCmForm();
+}
+
+function paintOps(preview, scenes) {
+  const scene = preview.scene;
+  const label = (scenes.find(s => s.id === scene) || {}).label || scene;
+  const hint = $("opsSceneHint");
+  const effect = {bp:"选禁操作即时生效", peak:"阵容需推送，揭晓即时生效", spotlight:"名单修改需推送；轮播控制即时生效", interval:"名单修改需推送；倒计时即时生效", chart:"数据图与轮播控制即时生效", bracket:"赛程更新即时生效", "game-live":"背景修改需推送；比分和换边即时生效"};
+  if (hint) hint.textContent = "编辑" + label + "：" + (effect[scene] || "修改后推送上线");
+  const specific = Object.hasOwn(effect, scene) || scene === "commentary";
+  ["opsTimer", "opsInterval"].forEach((id) => {
+    const el = $(id);
+    if (el) el.classList.toggle("on", scene === "interval");
+  });
+  const generic = $("opsGeneric");
+  if (generic) generic.classList.toggle("on", !specific);
+  const cm = $("commentaryOps");
+  if (cm) cm.classList.toggle("on", scene === "commentary");
+  $("gameLiveOps").classList.toggle("on", scene === "game-live");
+  if (scene === "game-live") paintGameLive();
+  $("peakOps").classList.toggle("on", scene === "peak");
+  if (scene === "peak") paintPeakOps();
+}
+
+const PEAK_LANES = ["对抗路", "打野", "中路", "发育路", "游走"];
+const PEAK_SIDES = ["blue", "red"];
+let peakBusy = false;
+
+$("peakPreviewLane").onchange = syncFrame;
+
+function peakOnAir() {
+  const lineup = state.onAir.settings.peak;
+  if (state.onAir.scene !== "peak" || lineup?.selectionKey !== bpExpectation().selectionKey) return null;
+  return { id: lineup.id, step: state.live.peak?.id === lineup.id ? state.live.peak.step : 0 };
+}
+
+function paintPeakOps() {
+  const previewLane = $("peakPreviewLane");
+  if (!previewLane.options.length) {
+    previewLane.append(...PEAK_LANES.map((lane, i) => new Option(lane, i + 1)));
+  }
+  const host = $("peakLineup");
+  const selectionKey = bpExpectation().selectionKey;
+  const saved = state.preview.settings.peak;
+  const lineup = saved?.selectionKey === selectionKey ? saved : null;
+  const context = state.live.context;
+  const key = JSON.stringify([selectionKey, lineup?.id]);
+  if (host.dataset.key !== key) {
+    host.dataset.key = key;
+    host.dataset.selectionKey = selectionKey;
+    host.replaceChildren();
+    for (const side of PEAK_SIDES) {
+      const fieldset = document.createElement("fieldset");
+      const sideLabel = side === "blue" ? "蓝方" : "红方";
+      const legend = document.createElement("legend");
+      legend.textContent = sideLabel;
+      const team = document.createElement("input");
+      team.name = side + "-team";
+      team.maxLength = 60;
+      team.setAttribute("aria-label", sideLabel + "队名");
+      team.value = lineup?.teams[side] || context?.[side + "Team"] || "";
+      team.placeholder = sideLabel + "队名";
+      fieldset.append(legend, team);
+      PEAK_LANES.forEach((lane, i) => {
+        const row = document.createElement("div");
+        row.className = "peak-lane-fields";
+        const heading = document.createElement("strong");
+        heading.textContent = lane;
+        row.append(heading);
+        const entry = lineup?.players[side][i];
+        for (const [field, label] of [["hero", "英雄"], ["player", "选手"], ["spell", "技能"]]) {
+          const input = document.createElement(field === "spell" ? "select" : "input");
+          input.name = `${side}-${i}-${field}`;
+          input.setAttribute("aria-label", sideLabel + lane + label);
+          if (field === "spell") {
+            input.append(...window.PKCSummoner.names.map(spell => new Option(spell)));
+            input.value = entry?.spell || (i === 1 ? "惩击" : "闪现");
+          } else {
+            input.maxLength = 60;
+            input.placeholder = label;
+            input.value = entry?.[field] || "";
+            input.required = field === "hero";
+            if (field === "hero") input.setAttribute("list", "peakHeroes");
+          }
+          row.append(input);
+        }
+        fieldset.append(row);
+      });
+      host.append(fieldset);
+    }
+  }
+  const live = peakOnAir();
+  $("peakSave").disabled = peakBusy;
+  previewLane.disabled = !lineup || peakBusy;
+  $("peakNext").disabled = !live || live.step === PEAK_LANES.length || peakBusy;
+  $("peakReset").disabled = !live?.step || peakBusy;
+  $("peakNext").textContent = live?.step === PEAK_LANES.length ? "五路已揭晓" : "揭晓" + PEAK_LANES[live?.step || 0];
+  $("peakProgress").textContent = live
+    ? (live.step ? `直播已揭晓 ${live.step}/5 · ${PEAK_LANES[live.step - 1]}` : "直播已就绪，等待揭晓")
+    : "保存双方五路阵容后，推送到直播端即可开始揭晓。";
+}
+
+async function sendPeak(action, body) {
+  if (peakBusy) return;
+  peakBusy = true;
+  paintPeakOps();
+  $("peakFeedback").textContent = "";
+  try {
+    const next = await post("peak/" + action, body);
+    if (next.error) throw new Error(next.message || next.error);
+    state = next;
+    if (action === "prepare") {
+      document.querySelector('.seg button[data-mode="preview"]').click();
+      $("peakFeedback").textContent = "阵容已保存到预览。";
+    }
+    paint();
+    syncFrame();
+  } catch (error) {
+    $("peakFeedback").textContent = error.message;
+  } finally {
+    peakBusy = false;
+    if (state.preview.scene === "peak") paintPeakOps();
+  }
+}
+
+$("peakForm").onsubmit = (event) => {
+  event.preventDefault();
+  if (!state || $("peakLineup").dataset.selectionKey !== bpExpectation().selectionKey) return;
+  const form = new FormData(event.currentTarget);
+  const teams = Object.fromEntries(PEAK_SIDES.map(side => [side, form.get(side + "-team")]));
+  const players = Object.fromEntries(PEAK_SIDES.map(side => [side, PEAK_LANES.map((_, i) =>
+    Object.fromEntries(["hero", "player", "spell"].map(field => [field, form.get(`${side}-${i}-${field}`).trim()])),
+  )]));
+  if (heroes.length && PEAK_SIDES.some(side => players[side].some(row => !Object.hasOwn(window.__heroIndex, row.hero)))) {
+    $("peakFeedback").textContent = "请从英雄库选择正确的英雄名称。";
+    return;
+  }
+  sendPeak("prepare", { selectionKey: bpExpectation().selectionKey, teams, players });
+};
+for (const [id, action] of [["peakNext", "next"], ["peakReset", "reset"]]) {
+  $(id).onclick = () => {
+    const live = peakOnAir();
+    if (live) sendPeak("reveal", { ...live, action });
+  };
+}
+
+let gameLiveCatalog = null;
+let gameLiveBusy = false;
+let gameCaptureSource = new URLSearchParams(location.search).get("usb") === "1" ? "usb" : "auto";
+try {
+  const saved = localStorage.getItem("pkc.gameCaptureSource");
+  if (gameCaptureSource === "auto" && ["auto", "camera", "usb", "off"].includes(saved)) gameCaptureSource = saved;
+} catch {}
+let gameCameraStream = null;
+let gameCameraRequest = null;
+const stopCaptureTracks = stream => stream?.getTracks().forEach(track => track.stop());
+
+function stopGameCamera() {
+  gameCameraRequest = null;
+  stopCaptureTracks(gameCameraStream);
+  gameCameraStream = null;
+}
+
+window.addEventListener("pagehide", stopGameCamera);
+
+window.pkcGameCameraForMonitor = caller =>
+  caller === $("stageFrame").contentWindow && gameCaptureSource === "camera" ? gameCameraStream : null;
+
+$("gameCaptureSource").onchange = event => {
+  stopGameCamera();
+  gameCaptureSource = event.target.value;
+  try { localStorage.setItem("pkc.gameCaptureSource", gameCaptureSource); } catch {}
+  $("gameCaptureStatus").textContent = "";
+  paint();
+  syncFrame();
+};
+
+$("gameCameraConnect").onclick = async () => {
+  if (gameCameraStream) {
+    stopGameCamera();
+    $("gameCaptureStatus").textContent = "";
+    paintGameLive();
+    syncFrame();
+    return;
+  }
+  if (gameCameraRequest) return;
+  const request = {};
+  gameCameraRequest = request;
+  paintGameLive();
+  const status = $("gameCaptureStatus");
+  status.textContent = "正在查找 iPhoneMirror 虚拟摄像头…";
+  let probe;
+  try {
+    const devices = navigator.mediaDevices;
+    if (!devices?.getUserMedia) throw new Error("请在 HTTPS 或 localhost 下打开导播台。");
+    let cameras = (await devices.enumerateDevices()).filter(device => device.kind === "videoinput");
+    if (gameCameraRequest !== request) return;
+    if (!cameras.some(device => device.label)) {
+      probe = await devices.getUserMedia({ video: true, audio: false });
+      if (gameCameraRequest !== request) return;
+      cameras = (await devices.enumerateDevices()).filter(device => device.kind === "videoinput");
+      stopCaptureTracks(probe);
+      probe = null;
+    }
+    if (gameCameraRequest !== request) return;
+    const device = cameras.find(camera => /iphone\s*mirror/i.test(camera.label) && camera.deviceId);
+    if (!device) throw new Error("未找到 iPhoneMirror 虚拟摄像头。请先在 iPhoneMirror 启动虚拟摄像头。");
+    const stream = await devices.getUserMedia({ video: { deviceId: { exact: device.deviceId } }, audio: false });
+    if (gameCameraRequest !== request) {
+      stopCaptureTracks(stream);
+      return;
+    }
+    gameCameraStream = stream;
+    stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+      if (gameCameraStream !== stream) return;
+      stopGameCamera();
+      status.textContent = "投屏已断开，请检查 iPhoneMirror 后重新连接。";
+      paintGameLive();
+      syncFrame();
+    }, { once: true });
+    status.textContent = "已连接 iPhoneMirror，画面仅在本机网页预览。";
+  } catch (error) {
+    if (gameCameraRequest === request) {
+      status.textContent = error.name === "NotAllowedError" ? "未获得摄像头权限，请在浏览器中允许后重试。" : error.message;
+    }
+  } finally {
+    stopCaptureTracks(probe);
+    if (gameCameraRequest === request) {
+      gameCameraRequest = null;
+      paintGameLive();
+      syncFrame();
+    }
+  }
+};
+
+function paintGameLive() {
+  $("gameCaptureSource").value = gameCaptureSource;
+  $("gameCameraConnect").hidden = gameCaptureSource !== "camera";
+  $("gameCameraConnect").disabled = Boolean(gameCameraRequest);
+  $("gameCameraConnect").textContent = gameCameraStream ? "断开投屏" : "授权并连接投屏";
+  $("gameCaptureTest").hidden = gameCaptureSource !== "usb";
+  const select = $("gameLiveBackground");
+  const selected = state?.preview?.settings?.["game-live"]?.backgroundId;
+  const preset = gameLiveCatalog?.backgrounds.find((item) => item.id === (selected || gameLiveCatalog.defaultId));
+  if (preset) {
+    select.value = preset.id;
+    const [x, y, width, height] = preset.capture;
+    $("gameLiveCapture").textContent = ["usb", "camera"].includes(gameCaptureSource) || gameLiveCatalog.usbCapture
+      ? `投屏画面适配 ${width}×${height}，游戏声音由 OBS 采集`
+      : `OBS 捕获窗口 ${width}×${height}，位置 (${x}, ${y})`;
+  }
+  select.disabled = !gameLiveCatalog || gameLiveBusy;
+  const live = state?.live?.gameLive;
+  $("gameLiveScore").textContent = live
+    ? `${live.blue.name} ${live.blue.score ?? "—"} : ${live.red.score ?? "—"} ${live.red.name}（${live.swapped ? "手动换边" : "自动跟随"}）`
+    : "等待当前场次";
+}
+
+async function updateGameLive(action, body) {
+  if (gameLiveBusy) return;
+  gameLiveBusy = true;
+  paintGameLive();
+  const feedback = $("gameLiveFeedback");
+  feedback.textContent = "";
+  try {
+    const next = await post(action, body);
+    if (next.error) throw new Error(next.message || next.error);
+    state = next;
+    paint();
+    syncFrame();
+  } catch (error) {
+    feedback.textContent = "更新失败：" + error.message;
+  } finally {
+    gameLiveBusy = false;
+    paintGameLive();
+  }
+}
+
+$("gameLiveBackground").onchange = (event) => updateGameLive("settings", {
+  id: "game-live", patch: { backgroundId: event.target.value },
+});
+fetch("/assets/live-background/catalog.json").then((response) => {
+  if (!response.ok) throw new Error("背景目录加载失败");
+  return response.json();
+}).then((catalog) => {
+  gameLiveCatalog = catalog;
+  $("gameLiveBackground").replaceChildren(...catalog.backgrounds.map((item) => new Option(item.label, item.id)));
+  paintGameLive();
+}).catch(() => { $("gameLiveFeedback").textContent = "背景目录加载失败，请刷新导播台重试。"; });
+
+function paintChartOps() {
+  if (!$("chartOps")) return;
+  $("chartOps").classList.toggle("on", state && state.preview.scene === "chart");
+  const staged = state?.preview?.chartPlaylist;
+  const p = staged || state?.live?.chartPlaylist;
+  const ctx = state && state.live && state.live.context;
+  const ctxLabel = ctx ? [ctx.matchLabel, ctx.gameLabel].filter(Boolean).join(" / ") : "";
+  const statusEl = $("chartStatus");
+  const toggle = $("btnChartToggle");
+  const list = $("chartList");
+  const air = $("btnChartAir");
+  if (list) list.replaceChildren();
+  if (!p || !Array.isArray(p.items) || !p.items.length) {
+    if (statusEl) statusEl.textContent = "尚未推送本局数据图" + (ctxLabel ? " · " + ctxLabel : "");
+    if (toggle) toggle.textContent = "开始轮播";
+    if (air) { air.disabled = true; air.textContent = "切到直播端"; }
+    return;
+  }
+  const item = p.items[p.index] || {};
+  const syncFailed = chartSyncIssue && chartSyncIssue.seriesId === item.seriesId && chartSyncIssue.gameId === item.game?.id;
+  const delivery=chartDeliveryStatus&&chartDeliveryStatus.seriesId===item.seriesId&&chartDeliveryStatus.gameId===item.game?.id?chartDeliveryStatus.message:"";
+  const lane = ["上单", "打野", "中路", "发育路", "游走"][item.idx];
+  const label = item.label || (item.kind === "overview" ? "五路总览" : (lane ? lane + "对位图" : "数据图"));
+  if (statusEl) {
+    statusEl.textContent = syncFailed ? chartSyncIssue.message : (staged ? "待推送 · " : "") + "第 " + (p.index + 1) + " / " + p.items.length + " 张 · " + label
+      + (ctxLabel ? " · " + ctxLabel : "")
+      + " · " + (p.running ? ("自动 " + Math.round(p.intervalMs / 1000) + " 秒") : "已暂停")+(delivery?" · "+delivery:"");
+  }
+  if (toggle) toggle.textContent = p.running ? "暂停" : "开始轮播";
+  const sel = $("chartInterval");
+  if (sel && document.activeElement !== sel) sel.value = String(p.intervalMs);
+  if (list) {
+    p.items.forEach((it, i) => {
+      const b = document.createElement("button");
+      b.className = "chart-chip" + (i === p.index ? " on" : "");
+      b.textContent = (i + 1) + " · " + (it.label || "数据图");
+      b.title = "跳到第 " + (i + 1) + " 张";
+      b.onclick = async () => {
+        state = await post("chart/playlist", { stage:!!staged, patch: { index: i } });
+        paint();
+      };
+      list.append(b);
+    });
+  }
+  if (air) {
+    const liveNow = state.onAir.scene === "chart" && !staged;
+    air.disabled = chartBusy || !!liveNow;
+    air.textContent = liveNow ? "数据图已在直播端" : "切到直播端";
+  }
+}
+
+function paintSpotlightOps() {
+  const panel = $("spotlightOps"); if (!panel) return;
+  panel.classList.toggle("on", state?.preview?.scene === "spotlight");
+  const p = state?.live?.spotlightPlaylist;
+  $("spotlightStatus").textContent = !p ? "尚未配置宣传轮播" : `第 ${(p.index || 0) + 1} / 5 位 · ${(p.items?.[p.index]?.lane || "选手位")} · ${p.running ? "自动播放 " + Math.round(p.intervalMs / 1000) + " 秒" : "已暂停"}`;
+  $("spotlightToggle").textContent = p?.running ? "暂停" : "开始轮播";
+  const interval = $("spotlightInterval"); if (interval && p && document.activeElement !== interval) interval.value = String(p.intervalMs || 8000);
+  ensureSpotlightEditor();
+  if (p && $("spotlightRoster").dataset.dirty !== "true") writeSpotlightEditor(p);
+  const previewCanvas = $("spotlightDraftPreview");
+  const signature = JSON.stringify(p ? [p.index, p.items, p.teams] : null);
+  if (previewCanvas && $("spotlightRoster").dataset.dirty !== "true" && previewCanvas.dataset.signature !== signature) {
+    previewCanvas.dataset.signature = signature;
+    if (p) window.PKCSpotlight?.draw(previewCanvas, p).catch(() => {});
+  }
+}
+
+function ensureSpotlightEditor() {
+  const host = $("spotlightRoster"); if (!host || host.dataset.ready) return;
+  host.dataset.ready = "true";
+  const teamRow = (side, label) => `<label class="kv" style="display:block;margin:5px 0">${label}队名<input type="text" data-team="${side}" placeholder="输入${label}方队名" style="width:100%;margin-top:4px"></label>`;
+  host.innerHTML = teamRow("blue", "蓝") + teamRow("red", "红")
+    + LANES.map((lane, i) => `<div style="display:grid;grid-template-columns:38px 1fr 1fr;gap:4px;align-items:center;margin:4px 0"><span class="kv">${lane}</span><input type="text" data-player="blue" data-index="${i}" placeholder="蓝方选手" aria-label="蓝方${lane}选手"><input type="text" data-hero="blue" data-index="${i}" placeholder="代表英雄（搜索或手填）" aria-label="蓝方${lane}代表英雄"></div><div style="display:grid;grid-template-columns:38px 1fr 1fr;gap:4px;align-items:center;margin:4px 0"><span class="kv"></span><input type="text" data-player="red" data-index="${i}" placeholder="红方选手" aria-label="红方${lane}选手"><input type="text" data-hero="red" data-index="${i}" placeholder="代表英雄（搜索或手填）" aria-label="红方${lane}代表英雄"></div>`).join("")
+    + '<datalist id="spotlightHeroNames"></datalist>';
+  host.addEventListener("input", () => {
+    host.dataset.dirty = "true";
+    drawSpotlightEditorPreview();
+    saveDirectorDraft("spotlight", readSpotlightEditor());
+  });
+  window.PKCSpotlight?.loadHeroCatalog().then((heroes) => {
+    const list = $("spotlightHeroNames");
+    if (list) heroes.forEach((hero) => { const option = document.createElement("option"); option.value = hero.name; list.append(option); });
+    host.querySelectorAll("[data-hero]").forEach((input) => window.PKCSpotlight.attachHeroSearch(input, heroes));
+  });
+}
+
+function drawSpotlightEditorPreview() {
+  const canvas = $("spotlightDraftPreview"); if (!canvas || !window.PKCSpotlight) return;
+  try { window.PKCSpotlight.draw(canvas, readSpotlightEditor()).catch(() => {}); } catch { /* editor may still be mounting */ }
+}
+
+function writeSpotlightEditor(playlist) {
+  const host = $("spotlightRoster"); if (!host) return;
+  host.querySelector('[data-team="blue"]').value = playlist.teams?.blue?.name || "";
+  host.querySelector('[data-team="red"]').value = playlist.teams?.red?.name || "";
+  LANES.forEach((_, i) => ["blue", "red"].forEach((side) => {
+    const item = playlist.items?.[i]?.[side] || {};
+    host.querySelector(`[data-player="${side}"][data-index="${i}"]`).value = item.player || "";
+    host.querySelector(`[data-hero="${side}"][data-index="${i}"]`).value = item.heroName || "";
+  }));
+}
+
+function readSpotlightEditor() {
+  const host = $("spotlightRoster");
+  return {
+    teams: { blue: { name: host.querySelector('[data-team="blue"]').value.trim() }, red: { name: host.querySelector('[data-team="red"]').value.trim() } },
+    items: LANES.map((lane, i) => ({ lane, blue: { player: host.querySelector(`[data-player="blue"][data-index="${i}"]`).value.trim(), heroName: host.querySelector(`[data-hero="blue"][data-index="${i}"]`).value.trim(), heroId: null }, red: { player: host.querySelector(`[data-player="red"][data-index="${i}"]`).value.trim(), heroName: host.querySelector(`[data-hero="red"][data-index="${i}"]`).value.trim(), heroId: null } })),
+    index: state?.live?.spotlightPlaylist?.index || 0,
+    intervalMs: Number($("spotlightInterval").value) || 8000,
+    running: !!state?.live?.spotlightPlaylist?.running,
+  };
+}
+
+let lastBpFrameKey;
+function syncFrame(force = false) {
+  if (!state) return;
+  const bpPreselect = stageMode === "preview" && state.preview.scene === "bp" && canPreselectBp()
+    ? bpSel : null;
+  $("stageHint").textContent = stageMode === "live"
+    ? "显示直播端此刻的画面"
+    : (bpPreselect ? "BP 预选 · " + bpPreselect : (state.isPreviewDirty ? "预览含未推送改动" : "预览与直播端一致"));
+  const frame = $("stageFrame");
+  if (!frame.hasAttribute("src")) frame.src = "/obs/blank?mode=monitor";
+  const channel = stageMode === "preview" ? "preview" : "onAir";
+  const active = state[channel];
+  let monitorState = { preview: state.preview, onAir: state.onAir, live: state.live, scenes: state.scenes,
+    bpPreselect, peakPreviewLane: Number($("peakPreviewLane").value),
+    gameCaptureSource, gameCameraConnected: Boolean(gameCameraStream) };
+  if (active.scene === "bp") {
+    const settings = active.settings?.bp;
+    const { bp, context } = state.live;
+    const key = JSON.stringify([channel, settings, bp, context, bpPreselect]);
+    if (!force && key === lastBpFrameKey) return;
+    lastBpFrameKey = key;
+    monitorState = { [channel]: { scene: "bp", settings: { bp: settings } }, live: { bp, context }, bpPreselect };
+  } else {
+    lastBpFrameKey = null;
+  }
+  frame.contentWindow?.postMessage({
+    type: "pkc:monitor-state",
+    mode: stageMode,
+    state: monitorState,
+  }, location.origin);
+}
+
+$("stageFrame").addEventListener("load", () => syncFrame(true));
+
+document.querySelectorAll(".seg button").forEach(b => {
+  b.onclick = () => {
+    stageMode = b.dataset.mode;
+    document.querySelectorAll(".seg button").forEach(x => {
+      const selected = x === b;
+      x.classList.toggle("on", selected);
+      x.setAttribute("aria-pressed", String(selected));
+    });
+    syncFrame();
+  };
+});
+
+$("btnPush").onclick = async () => { await pushCurrent(); };
+$("btnUndoPush").onclick = async () => {
+  const next = await post("undo-push");
+  if (next && !next.error) { directorActionNotice="";state = next; paint(); syncFrame(); } else if(next) reportDirectorActionError(next);
+};
+$("btnDiscard").onclick = async () => { const next=await post("discard"); if(next&&!next.error){directorActionNotice="";state=next;paint();syncFrame();}else if(next)reportDirectorActionError(next); };
+
+/* ---------- 现场快捷键 ----------
+   1-6 切场景 / Shift + P 推送/ U 撤回 / B 确认后切空白。
+   只在「导播台」视图生效，输入框里打字时不拦截。 */
+const HOTKEY_SCENES = ["commentary", "interval", "spotlight", "bracket", "chart", "blank"];
+function hotkeyBlocked(el) {
+  if (!el) return false;
+  const tag = String(el.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A" || tag === "SUMMARY" || el.isContentEditable) return true;
+  return !!(el.closest && el.closest("button, a, summary, input, textarea, select"));
+}
+document.addEventListener("keydown", async (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.defaultPrevented) return;
+  if (window.__wkView !== "director") return;
+  if (e.shiftKey && e.code === "KeyP" &&
+      (e.target === document.body || e.target.closest?.("#view-director")) &&
+      !e.target.closest?.("input, textarea, select, [contenteditable]")) {
+    e.preventDefault();
+    await pushCurrent();
+    return;
+  }
+  if (hotkeyBlocked(e.target)) return;
+
+  if (e.key === "b" || e.key === "B") {
+    e.preventDefault();
+    if (!confirm("确认切换到空白画面并推送到直播端？")) return;
+    const next=await post("scene", { id: "blank" });
+    if(next?.error){reportDirectorActionError(next);return;}
+    if(next?.preview?.scene!=="blank")return;
+    state=next;
+    await pushCurrent(true);
+    return;
+  }
+  if (e.key === "u" || e.key === "U") {
+    e.preventDefault();
+    const next = await post("undo-push");
+    if (next && !next.error) { directorActionNotice="";state = next; paint(); syncFrame(); } else if(next) reportDirectorActionError(next);
+    return;
+  }
+  const n = Number(e.key);
+  if (n >= 1 && n <= HOTKEY_SCENES.length) {
+    e.preventDefault();
+    state = await post("scene", { id: HOTKEY_SCENES[n - 1] });
+    document.querySelector('.seg button[data-mode="preview"]').click();
+    paint();
+    syncFrame();
+  }
+});
+const bkReplayBtn = $("btnBkReplay");
+if (bkReplayBtn) bkReplayBtn.onclick = async () => { await post("bracket/replay"); };
+let bracketPictureBusy = false;
+
+function paintBracketPicture() {
+  const picture = state.preview.settings.bracket?.picture || "draw";
+  const input = $("bracketPicture");
+  if (!bracketPictureBusy) input.value = picture;
+  input.disabled = bracketPictureBusy;
+  bkReplayBtn.disabled = picture !== "draw" || !state.live.bracketChange;
+}
+
+$("bracketPicture").onchange = async event => {
+  const picture = event.target.value;
+  bracketPictureBusy = true;
+  paintBracketPicture();
+  const status = $("bracketPictureStatus");
+  status.textContent = "";
+  try {
+    const next = await post("settings", { id: "bracket", patch: { picture } });
+    if (next.error || next.workspaceSaveFailed) throw new Error(next.message || "无法保存赛程图选择，请重试。");
+    state = next;
+    document.querySelector('.seg button[data-mode="preview"]').click();
+    paint();
+    syncFrame();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    bracketPictureBusy = false;
+    paintBracketPicture();
+  }
+};
+
+const chartPushBtn = $("btnChartPush");
+let chartBusy = false;
+async function prepareChartEngine() {
+  const frame = $("genFrame");
+  if (!frame) throw new Error("数据生成器不可用，请刷新工作台");
+  if (!frame.getAttribute("src")) frame.src = "/generator?bare=1";
+  const started = Date.now();
+  while (Date.now() - started < 30000) {
+    const api = frame.contentWindow && frame.contentWindow.PKC;
+    if (api && typeof api.chartItems === "function") return api;
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  throw new Error("数据加载超时，请检查服务后重试");
+}
+
+var matchSideBusy = false;
+var lastSideSyncStamp;
+function syncMatchSideControls(context) {
+  for (const button of document.querySelectorAll("[data-swap-match-sides]")) {
+    button.disabled = matchSideBusy || !context?.gameId || !context.blueId || !context.redId;
+  }
+  const frame = $("genFrame");
+  if (context?.sideChangedAt && lastSideSyncStamp !== context.sideChangedAt && frame?.hasAttribute("src")) {
+    lastSideSyncStamp = context.sideChangedAt;
+    frame.contentWindow?.postMessage({type:"pkc:sides-swapped", context}, location.origin);
+  }
+}
+for (const button of document.querySelectorAll("[data-swap-match-sides]")) button.onclick = async () => {
+  const context = state?.live?.context;
+  if (matchSideBusy || !context?.gameId || !context.blueId || !context.redId) return;
+  matchSideBusy = true;
+  syncMatchSideControls(context);
+  try {
+    const generator = await prepareChartEngine();
+    if (!await generator.swapCurrentSides(context)) throw new Error("红蓝方未同步，请检查数据图的保存状态。");
+  } catch (error) {
+    window.__pkSay?.(error.message);
+  } finally {
+    matchSideBusy = false;
+    syncMatchSideControls(state?.live?.context);
+  }
+};
+async function playCurrentCharts(previewOnly = false) {
+  if (chartBusy) return;
+  chartBusy = true;
+  const buttons = [chartPushBtn, $("btnChartPrepare"), $("btnChartAir")].filter(Boolean);
+  buttons.forEach(button => { button.disabled = true; button.setAttribute("aria-busy", "true"); });
+  const context = { ...(state?.live?.context || {}) };
+  let chartFailure = "";
+  chartPushBtn.textContent = "正在准备本局数据…";
+  try {
+    const api = await prepareChartEngine();
+    const current = state?.live?.context || {};
+    if (["seriesId", "matchKey", "gameId"].some(key => (current[key] || "") !== (context[key] || "")))
+      throw new Error("准备期间当前局已切换，请确认目标后重试");
+    const items = api.chartItems();
+    chartPushBtn.textContent = previewOnly ? "正在准备预览…" : "正在切到直播…";
+    const prepared = await window.PKCChartFlow.play({
+      items, context, intervalMs:Number($("chartInterval").value) || 8000, post, previewOnly,
+      push: async next => { state = next; return pushCurrent(); },
+    });
+    // The callback already applied the actual push response. Its pre-push
+    // preview must not overwrite the live state or a failed manifest commit.
+    if (previewOnly) state = prepared;
+    paint(); syncFrame();
+    if (previewOnly || !chartSyncIssue) window.__pkSay?.(previewOnly ? "六张数据图已准备，请检查预览" : "本局数据图已上线并开始轮播");
+  } catch (error) {
+    chartFailure = error.message;
+    $("chartStatus").textContent = chartFailure;
+    if (window.__pkSay) window.__pkSay(error.message);
+  } finally {
+    chartBusy = false;
+    buttons.forEach(button => { button.disabled = false; button.setAttribute("aria-busy", "false"); });
+    chartPushBtn.textContent = "播放本局数据图";
+    paintChartOps();
+    if (chartFailure) $("chartStatus").textContent = chartFailure;
+  }
+}
+if (chartPushBtn) chartPushBtn.onclick = () => playCurrentCharts();
+$("btnChartPrepare").onclick = () => playCurrentCharts(true);
+const chartAirBtn = $("btnChartAir");
+if (chartAirBtn) chartAirBtn.onclick = async () => {
+  const p = state?.preview?.chartPlaylist || state?.live?.chartPlaylist;
+  if (!p || !Array.isArray(p.items) || !p.items.length) {
+    if (window.__pkSay) window.__pkSay("先推送本局六张，再切到直播端");
+    return;
+  }
+  state = await post("scene", { id: "chart" });
+  await pushCurrent();
+};
+const chartToggleBtn = $("btnChartToggle");
+if (chartToggleBtn) chartToggleBtn.onclick = async () => {
+  const p = state?.preview?.chartPlaylist || state?.live?.chartPlaylist;
+  if (!p || !Array.isArray(p.items) || !p.items.length) {
+    if (chartPushBtn) chartPushBtn.click();
+    return;
+  }
+  state = await post("chart/playlist", { stage:!!state?.preview?.chartPlaylist, patch: { running: !p.running } });
+  paint();
+};
+const chartPrevBtn = $("btnChartPrev");
+if (chartPrevBtn) chartPrevBtn.onclick = async () => { state = await post("chart/step", { dir: -1, stage:!!state?.preview?.chartPlaylist }); paint(); };
+const chartNextBtn = $("btnChartNext");
+if (chartNextBtn) chartNextBtn.onclick = async () => { state = await post("chart/step", { dir: 1, stage:!!state?.preview?.chartPlaylist }); paint(); };
+const chartIntervalSel = $("chartInterval");
+if (chartIntervalSel) chartIntervalSel.onchange = async () => {
+  state = await post("chart/playlist", { stage:!!state?.preview?.chartPlaylist, patch: { intervalMs: Number(chartIntervalSel.value) } });
+  paint();
+};
+$("spotlightPrev").onclick = async () => { state = await post("spotlight/step", { dir: -1 }); paint(); };
+$("spotlightNext").onclick = async () => { state = await post("spotlight/step", { dir: 1 }); paint(); };
+$("spotlightToggle").onclick = async () => {
+  const p = state?.live?.spotlightPlaylist;
+  if (!p) { if (window.__pkSay) window.__pkSay("先到宣传图页填写选手与代表英雄并推送"); return; }
+  if (!p.running && p.items.filter(x => x.blue?.player && x.red?.player).length < 2) { if (window.__pkSay) window.__pkSay("自动轮播至少需要两组完整的双方选手姓名"); return; }
+  state = await post("spotlight/playlist", { patch: { running: !p.running } }); paint();
+};
+$("spotlightInterval").onchange = async () => { state = await post("spotlight/playlist", { patch: { intervalMs: Number($("spotlightInterval").value) } }); paint(); };
+$("btnSpotlightPush").onclick = async () => {
+  const editor = $("spotlightRoster");
+  state = await post("spotlight/playlist", { patch: readSpotlightEditor() });
+  state = await post("scene", { id: "spotlight" });
+  if (await pushCurrent()) {
+    editor.dataset.dirty = "false";
+    saveDirectorDraft("spotlight", null);
+  }
+};
+$("btnSpotlightExport").onclick = async () => {
+  const canvas = document.createElement("canvas");
+  await window.PKCSpotlight.draw(canvas, state?.live?.spotlightPlaylist || readSpotlightEditor());
+  canvas.toBlob((blob) => {
+    if (!blob) return window.__pkSay?.("轮播画面导出失败");
+    const url = URL.createObjectURL(blob); const a = document.createElement("a");
+    a.href = url; a.download = "PKC-选手宣传轮播.png"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }, "image/png");
+};
+
+let directorClock;
+function updateDirectorClock(timer) {
+  directorClock ??= window.PKCCountdown((remainingMs, running) => {
+    const label = $("timerState");
+    const text = (running ? "运行中 " : "剩余 ") + window.PKCCountdown.format(remainingMs);
+    if (label.textContent !== text) label.textContent = text;
+    $("btnPause").disabled = !running;
+    $("btnResume").disabled = running || remainingMs <= 0;
+  });
+  directorClock(timer);
+}
+
+const durationMs = () => (Math.min(99, Math.max(0, Math.trunc(Number($("mm").value) || 0))) * 60
+  + Math.min(59, Math.max(0, Math.trunc(Number($("ss").value) || 0)))) * 1000;
+for (const id of ["mm", "ss"]) {
+  $(id).addEventListener("input", () => saveDirectorDraft("timer", { minutes: $("mm").value, seconds: $("ss").value }));
+}
+async function updateCountdown(patch) {
+  try {
+    const next = await post("countdown", { patch });
+    if (!next?.live || next.error) throw new Error(next?.message || next?.error || "计时操作失败");
+    state = next;
+    paint();
+    syncFrame();
+  } catch (error) {
+    $("pushState").textContent = error.message;
+  }
+}
+$("btnStart").onclick = () => {
+  const d = durationMs();
+  return updateCountdown({ running: true, durationMs: d, remainingMs: d });
+};
+$("btnPause").onclick = () => updateCountdown({ running: false });
+$("btnResume").onclick = () => updateCountdown({ running: true });
+$("btnResetTimer").onclick = () => {
+  const d = durationMs();
+  return updateCountdown({ running: false, durationMs: d, remainingMs: d });
+};
+
+/* 赛间板设置：写进 preview.settings.interval，点「推送到直播端」才上线 */
+const ivSettings = () => ({
+  follow: true,
+  autoStart: false, autoStartSeconds: 300,
+  blueSub: "", blueSubLane: "", redSub: "", redSubLane: "",
+  blueLanes: [], redLanes: [],
+  ...((state && state.preview && state.preview.settings && state.preview.settings.interval) || {}),
+});
+let ivTeams = [];
+let ivRoster = [];
+let ivTeamsSeriesId = "";
+function ivBuildLaneSelects() {
+  const fill = (hostId, key) => {
+    const host = $(hostId);
+    if (!host || host.children.length) return;
+    LANES.forEach((lane) => {
+      const sel = document.createElement("select");
+      sel.style.width = "66px";
+      LANES.concat(["对抗路", "补位"]).forEach((l) => sel.appendChild(new Option(l, l)));
+      sel.value = lane;
+      sel.onchange = () => {
+        const vals = $$(`#${hostId} select`).map((e) => e.value);
+        ivPatch({ [key]: vals });
+      };
+      host.appendChild(sel);
+    });
+  };
+  fill("ivBlueLanes", "blueLanes");
+  fill("ivRedLanes", "redLanes");
+}
+function ivFillSubs() {
+  const fill = (selId, listId) => {
+    const sel = $(selId), list = $(listId);
+    if (!sel || !list) return;
+    const team = ivRoster.find((t) => t.name === (sel.value || ivSettings()[sel.id === "ivBlue" ? "blueTeam" : "redTeam"]));
+    const names = team ? (team.players || []).slice(5).map((p) => typeof p === "string" ? p : (p && p.name) || "") : [];
+    list.innerHTML = names.filter(Boolean).map((n) => `<option value="${String(n).replace(/"/g, "&quot;")}">`).join("");
+  };
+  fill("ivBlue", "ivBlueSubs");
+  fill("ivRed", "ivRedSubs");
+}
+function ivSubLaneFromTeam(side) {
+  const sub = $(side === "Blue" ? "ivBlueSub" : "ivRedSub");
+  const lane = $(side === "Blue" ? "ivBlueSubLane" : "ivRedSubLane");
+  const teamSel = $(side === "Blue" ? "ivBlue" : "ivRed");
+  if (!sub || !lane || !teamSel) return;
+  const team = ivRoster.find((t) => t.name === teamSel.value);
+  const p = ((team && team.players) || []).find((x) => (typeof x === "string" ? x : x.name) === sub.value.trim());
+  if (p && p.lane) lane.value = p.lane;
+}
+const ivFill = (sel, cur) => {
+  if (!sel) return;
+  sel.innerHTML = "";
+  sel.appendChild(new Option("— 未选 —", ""));
+  ivTeams.filter(t => t.availableForSelection !== false || t.name === cur).forEach(t => {
+    const label = t.name + (t.eliminated ? "（已停用）" : (t.eliminatedByResults ? "（已淘汰）" : ""));
+    const option = new Option(label, t.name);
+    option.disabled = t.availableForSelection === false;
+    sel.appendChild(option);
+  });
+  sel.value = cur || "";
+};
+async function loadIvTeams(refresh = false) {
+  ivBuildLaneSelects();
+  const liveSeriesId = String(state?.live?.context?.seriesId || "");
+  if (refresh || !ivTeams.length || (liveSeriesId && ivTeamsSeriesId !== liveSeriesId)){
+    let seriesId = liveSeriesId;
+    if (!seriesId) {
+      const lib = await fetch("/api/store/library", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+      seriesId = lib && (lib.currentId || (lib.series && lib.series[0] && lib.series[0].id)) || "";
+    }
+    const d = seriesId
+      ? await fetch("/api/competition/teams?seriesId=" + encodeURIComponent(seriesId), { cache: "no-store" }).then((r) => r.json()).catch(() => ({ teams: [] }))
+      : { teams: [] };
+    if (state?.live?.context?.seriesId && String(state.live.context.seriesId) !== String(seriesId)) return;
+    ivTeamsSeriesId = String(seriesId);
+    ivRoster = (d.teams || []).map((t) => ({
+      ...t,
+      players: (t.players || []).map((name, i) => ({ name, realName: t.playerMeta && t.playerMeta[i] && t.playerMeta[i].realName || "", lane: t.playerLanes && t.playerLanes[i] || "" })),
+    }));
+    ivTeams = ivRoster.filter(t => !t.eliminated && t.availableForSelection !== false);
+    cmFillTeams();
+  }
+  const s = ivSettings();
+  ivFill($("ivBlue"), s.blueTeam);
+  ivFill($("ivRed"), s.redTeam);
+  ivFillSubs();
+}
+const ivPatch = async (patch) => { state = await post("settings", { id: "interval", patch }); paint(); syncFrame(); };
+const ivBind = (id, key, ev, read) => {
+  const el = $(id);
+  if (el) el.addEventListener(ev, () => ivPatch({ [key]: read(el) }));
+};
+let ctxAppliedKey = "";
+ivBind("ivBlue", "blueTeam", "change", e => { ivFillSubs(); return e.value; });
+ivBind("ivRed", "redTeam", "change", e => { ivFillSubs(); return e.value; });
+ivBind("ivBlueSub", "blueSub", "input", e => e.value);
+ivBind("ivBlueSubLane", "blueSubLane", "change", e => e.value);
+ivBind("ivRedSub", "redSub", "input", e => e.value);
+ivBind("ivRedSubLane", "redSubLane", "change", e => e.value);
+if ($("ivBlueSub")) $("ivBlueSub").addEventListener("change", () => {
+  ivSubLaneFromTeam("Blue");
+  ivPatch({ blueSub: $("ivBlueSub").value, blueSubLane: $("ivBlueSubLane").value });
+});
+if ($("ivRedSub")) $("ivRedSub").addEventListener("change", () => {
+  ivSubLaneFromTeam("Red");
+  ivPatch({ redSub: $("ivRedSub").value, redSubLane: $("ivRedSubLane").value });
+});
+ivBind("ivTitle", "bottomTitle", "input", e => e.value.trim());
+ivBind("ivCaption", "caption", "input", e => e.value.trim());
+ivBind("ivAutoStart", "autoStart", "change", e => {
+  $("ivAutoStartSeconds").disabled = !e.checked;
+  return e.checked;
+});
+ivBind("ivAutoStartSeconds", "autoStartSeconds", "change", e => {
+  const seconds = Math.min(5999, Math.max(1, Math.trunc(Number(e.value) || 300)));
+  e.value = seconds;
+  return seconds;
+});
+ivBind("ivReal", "showRealName", "change", e => e.checked);
+ivBind("ivFollow", "follow", "change", (e) => { if (e.checked) ctxAppliedKey = ""; return e.checked; });
+function syncIvForm() {
+  const s = ivSettings();
+  const title = $("ivTitle"), cap = $("ivCaption"), real = $("ivReal"), follow = $("ivFollow");
+  const blue = $("ivBlue"), red = $("ivRed");
+  if (blue && document.activeElement !== blue) blue.value = s.blueTeam || "";
+  if (red && document.activeElement !== red) red.value = s.redTeam || "";
+  $$("#ivBlueLanes select").forEach((e, i) => { e.value = (s.blueLanes && s.blueLanes[i]) || LANES[i]; });
+  $$("#ivRedLanes select").forEach((e, i) => { e.value = (s.redLanes && s.redLanes[i]) || LANES[i]; });
+  const bs = $("ivBlueSub"), rs = $("ivRedSub"), bsl = $("ivBlueSubLane"), rsl = $("ivRedSubLane");
+  if (bs && document.activeElement !== bs) bs.value = s.blueSub || "";
+  if (rs && document.activeElement !== rs) rs.value = s.redSub || "";
+  if (bsl) bsl.value = s.blueSubLane || "";
+  if (rsl) rsl.value = s.redSubLane || "";
+  ivFillSubs();
+  if (title && document.activeElement !== title) title.value = s.bottomTitle || "";
+  if (cap && document.activeElement !== cap) cap.value = s.caption || "距离比赛开始还有";
+  $("ivAutoStart").checked = s.autoStart === true;
+  $("ivAutoStartSeconds").disabled = s.autoStart !== true;
+  if (document.activeElement !== $("ivAutoStartSeconds")) $("ivAutoStartSeconds").value = s.autoStartSeconds;
+  if (real) real.checked = s.showRealName !== false;
+  if (follow) follow.checked = s.follow !== false;
+}
+async function applyContextToInterval() {
+  const c = state && state.live && state.live.context;
+  if (!c || !c.blueTeam || !c.redTeam) return;
+  if (c.seriesId && String(c.seriesId) !== ivTeamsSeriesId) await loadIvTeams();
+  const s = ivSettings();
+  if (s.follow === false) return;
+  const key = [c.seriesId, c.matchKey, c.gameId, c.blueTeam, c.redTeam].join("|");
+  if (key === ctxAppliedKey) return;
+  ctxAppliedKey = key;
+  if (s.blueTeam === c.blueTeam && s.redTeam === c.redTeam) return;
+  state = await post("settings", { id: "interval", patch: { blueTeam: c.blueTeam, redTeam: c.redTeam } });
+  paint();
+  syncFrame();
+}
+
+const cmSettings = () => ({
+  count: 3,
+  banner: {},
+  ...((state && state.preview && state.preview.settings && state.preview.settings.commentary) || {}),
+});
+const cmBanner = () => ({
+  visible: false, type: "substitution", team: "", lane: "打野",
+  outPlayer: "", inPlayer: "", title: "", content: "", player: "",
+  hero: "", winRate: "", heroGames: "",
+  ...(cmSettings().banner || {}),
+});
+const cmPatch = async (patch, options) => {
+  state = await post("settings", { id: "commentary", patch }, options);
+  paint();
+  syncFrame();
+};
+const cmBannerPatch = async (patch, options) => cmPatch({ banner: patch }, options);
+/* 没有已分配场次时保留手填比分。 */
+const cmScore = () => ({
+  blue: 0, red: 0, bo: "auto",
+  ...(cmSettings().score || {}),
+});
+const cmScoreDom = () => ({
+  blue: Math.max(0, Math.min(4, Number($("cmScoreBlue") && $("cmScoreBlue").value) || 0)),
+  red: Math.max(0, Math.min(4, Number($("cmScoreRed") && $("cmScoreRed").value) || 0)),
+  bo: ($("cmBo") && $("cmBo").value) || "auto",
+});
+const cmScorePatch = async (patch) => {
+  const next = { ...cmScoreDom(), ...patch };
+  next.blue = Math.max(0, Math.min(4, Number(next.blue) || 0));
+  next.red = Math.max(0, Math.min(4, Number(next.red) || 0));
+  await cmPatch({ score: next });
+};
+const cmScoreStep = async (key, delta) => {
+  const el = $(key === "blue" ? "cmScoreBlue" : "cmScoreRed");
+  const cur = Math.max(0, Math.min(4, Number(el && el.value) || 0));
+  const next = Math.max(0, Math.min(4, cur + delta));
+  if (el) el.value = String(next);
+  await cmScorePatch({ [key]: next });
+};
+const cmBind = (id, key, ev, read) => {
+  const el = $(id);
+  if (el) el.addEventListener(ev, () => cmPatch({ [key]: read(el) }));
+};
+cmBind("cmTitle", "title", "input", (e) => e.value);
+cmBind("cmSubtitle", "subtitle", "input", (e) => e.value);
+cmBind("cmLeftName", "leftName", "input", (e) => e.value);
+cmBind("cmLeftRole", "leftRole", "input", (e) => e.value);
+cmBind("cmCenterName", "centerName", "input", (e) => e.value);
+cmBind("cmCenterRole", "centerRole", "input", (e) => e.value);
+cmBind("cmRightName", "rightName", "input", (e) => e.value);
+cmBind("cmRightRole", "rightRole", "input", (e) => e.value);
+[["cmScoreBlue", "blue"], ["cmScoreRed", "red"]].forEach(([id, key]) => {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener("input", () => {
+    const raw = String(el.value == null ? "" : el.value).trim();
+    const v = raw === "" ? 0 : Math.max(0, Math.min(4, Number(raw) || 0));
+    if (raw !== "" && String(v) !== raw) el.value = String(v);
+    cmScorePatch({ [key]: v });
+  });
+});
+const cmBoEl = $("cmBo");
+if (cmBoEl) cmBoEl.onchange = () => cmPatch({ score: { ...cmScore(), bo: cmBoEl.value } });
+if ($("cmBluePlus")) $("cmBluePlus").onclick = () => cmScoreStep("blue", 1);
+if ($("cmRedPlus")) $("cmRedPlus").onclick = () => cmScoreStep("red", 1);
+if ($("cmScoreZero")) $("cmScoreZero").onclick = async () => {
+  if ($("cmScoreBlue")) $("cmScoreBlue").value = "0";
+  if ($("cmScoreRed")) $("cmScoreRed").value = "0";
+  await cmScorePatch({ blue: 0, red: 0 });
+};
+function cmFillTeams() {
+  const sel = $("cmBannerTeam");
+  if (!sel) return;
+  const cur = cmBanner().team || "";
+  sel.innerHTML = "";
+  sel.appendChild(new Option("— 选择队伍 —", ""));
+  ivTeams.filter((t) => t.availableForSelection !== false || t.name === cur).forEach((t) => {
+    const label = t.name + (t.eliminated ? "（已停用）" : (t.eliminatedByResults ? "（已淘汰）" : ""));
+    const option = new Option(label, t.name);
+    option.disabled = t.availableForSelection === false;
+    sel.appendChild(option);
+  });
+  if (cur) sel.value = cur;
+  const achievementTeam = $("cmAchTeam");
+  const draftTeam = achievementTeam.value || cur || state?.live?.context?.blueTeam || "";
+  achievementTeam.replaceChildren(new Option("选择队伍", ""),
+    ...ivTeams.map(team => new Option(team.name, team.name)));
+  achievementTeam.value = draftTeam;
+  if (!achievementTeam.value) achievementTeam.value = "";
+  cmFillAchievementPlayers();
+  const teamSelect = $("cmRateTeam");
+  const selected = teamSelect.value;
+  teamSelect.replaceChildren(new Option("选择队伍", ""),
+    ...ivTeams.map((team) => new Option(team.name, team.name)));
+  teamSelect.value = ivTeams.some((team) => team.name === selected) ? selected : "";
+  cmFillRatePlayers();
+}
+function cmFillAchievementPlayers() {
+  const pl = $("cmPlayerList");
+  const team = ivTeams.find(item => item.name === $("cmAchTeam").value);
+  if (pl) {
+    const names = [];
+    (team?.players || []).forEach((p) => {
+      const n = typeof p === "string" ? p : (p && p.name) || "";
+      if (n) names.push(n);
+    });
+    pl.innerHTML = Array.from(new Set(names)).map((n) => `<option value="${String(n).replace(/"/g, "&quot;")}">`).join("");
+  }
+}
+
+async function loadCmHeroes() {
+  const list = $("cmHeroList");
+  if (!list || list.children.length) return;
+  try {
+    const d = await (await fetch("/api/heroes", { cache: "no-store" })).json();
+    const names = d.official || [];
+    list.innerHTML = names.map((n) => `<option value="${String(n).replace(/"/g, "&quot;")}">`).join("");
+  } catch { /* 名单不可用时仍可手填 */ }
+}
+
+function sayLookup(message, bad) {
+  const el = $("cmLookupMsg");
+  const retry = $("cmLookupRetry");
+  if (el) {
+    el.textContent = message || "";
+    el.classList.toggle("bad", !!bad);
+  }
+  if (retry) retry.hidden = !bad;
+}
+let cmRateRequest = 0;
+let cmRateHasPreview = false;
+let cmRateOpened = false;
+
+function cmFillRatePlayers() {
+  const select = $("cmRatePlayer");
+  const current = select.value;
+  const team = ivTeams.find((item) => item.name === $("cmRateTeam").value);
+  const names = new Set((team?.players || []).map((player) => player.name).filter(Boolean));
+  select.replaceChildren(new Option(names.size || !team ? "不展示选手" : "该队暂无选手名单", ""),
+    ...Array.from(names, (name) => new Option(name, name)));
+  select.value = names.has(current) ? current : "";
+  select.disabled = !names.size;
+}
+
+function cmInvalidateRate() {
+  cmRateRequest++;
+  $("cmRateResult").hidden = true;
+  sayLookup("", false);
+  if (!cmRateHasPreview) return;
+  cmRateHasPreview = false;
+  cmBannerPatch({
+    visible: false, winRateTeam: "", title: "", content: "",
+    player: "", hero: "", winRate: "", heroGames: "",
+  });
+}
+
+async function cmLookupHeroRate() {
+  const team = $("cmRateTeam").value;
+  const heroInput = $("cmRateHero");
+  const hero = heroInput.value.trim();
+  if (!hero) {
+    sayLookup("请输入英雄名", false);
+    heroInput.focus();
+    return;
+  }
+  cmInvalidateRate();
+  const request = cmRateRequest;
+  sayLookup("正在查询…", false);
+  try {
+    const query = new URLSearchParams({ stage: "all", team, minPicks: "0" });
+    const response = await fetch("/api/hero-stats?" + query.toString(), { cache: "no-store" });
+    if (!response.ok) throw new Error("统计请求失败");
+    const stats = await response.json();
+    if (!Array.isArray(stats.teams)) throw new Error("统计响应无效");
+    if (request !== cmRateRequest || !$("cmRatePanel").open) return;
+    const row = stats.teams.find((item) => item.name === team);
+    const result = row?.heroes?.find((item) => item.hero === hero);
+    if (!result?.games) {
+      sayLookup("该队暂无此英雄的出场记录", false);
+      return;
+    }
+    if (!Number.isFinite(result.winRate)) throw new Error("胜率数据无效");
+    const winRate = String(result.winRate);
+    const title = `${hero} · 队伍胜率`;
+    const content = `${team}使用${hero}的赛事胜率`;
+    cmRateHasPreview = true;
+    await cmBannerPatch({
+      visible: true, type: "achievement", team, winRateTeam: team,
+      hero, winRate, heroGames: result.games, title, content, player: $("cmRatePlayer").value,
+    });
+    if (request !== cmRateRequest) return;
+    if (cmBanner().winRateTeam !== team || cmBanner().hero !== hero) {
+      cmInvalidateRate();
+      sayLookup("预览保存失败，请重试", true);
+      return;
+    }
+    sayLookup(`${team}｜${hero}｜出场 ${result.games} 场｜胜率 ${winRate}%`, false);
+    $("cmRateResult").hidden = false;
+    document.querySelector('.seg button[data-mode="preview"]').click();
+  } catch {
+    if (request === cmRateRequest) sayLookup("查询或保存失败，请重试", true);
+  }
+}
+function paintCmPeopleFields() {
+  const count = Number(cmSettings().count || 3);
+  const left = document.querySelector(".cm-left");
+  const center = document.querySelector(".cm-center");
+  const right = document.querySelector(".cm-right");
+  if (left) left.classList.toggle("off", count === 1);
+  if (center) center.classList.toggle("off", count === 2);
+  if (right) right.classList.toggle("off", count === 1);
+}
+let cmEditingAchievement = false;
+let cmAchievementInitialized = false;
+function paintCmBannerFields() {
+  const b = cmBanner();
+  const on = !!b.visible;
+  const sub = $("cmBannerSub"), ach = $("cmBannerAch");
+  const editing = cmEditingAchievement || (b.type === "achievement" && !b.winRateTeam);
+  if (sub) sub.classList.toggle("off", !on || editing || b.type !== "substitution");
+  if (ach) ach.classList.toggle("off", !editing);
+  $("cmBannerTeam").classList.toggle("off", editing);
+  const onEl = $("cmBannerOn");
+  if (onEl && document.activeElement !== onEl) onEl.checked = on;
+  const typeEl = $("cmBannerType");
+  if (typeEl) typeEl.value = editing ? "achievement" : "substitution";
+  if (editing) paintAchievementDraft();
+}
+const cmCountEl = $("cmCount");
+if (cmCountEl) cmCountEl.onchange = () => {
+  cmPatch({ count: Number(cmCountEl.value) || 3 });
+  paintCmPeopleFields();
+};
+const cmBannerOnEl = $("cmBannerOn");
+if (cmBannerOnEl) cmBannerOnEl.onchange = () => {
+  cmBannerPatch({ visible: cmBannerOnEl.checked });
+  paintCmBannerFields();
+};
+const cmBannerTypeEl = $("cmBannerType");
+if (cmBannerTypeEl) cmBannerTypeEl.onchange = () => {
+  cmEditingAchievement = cmBannerTypeEl.value === "achievement";
+  if (cmEditingAchievement) {
+    cmAchievementInitialized = true;
+    paintCmBannerFields();
+    $("cmAchTeam").focus();
+    return;
+  }
+  if (cmBanner().winRateTeam) {
+    cmRateHasPreview = true;
+    cmInvalidateRate();
+  }
+  cmBannerPatch({ type: cmBannerTypeEl.value });
+  paintCmBannerFields();
+};
+const cmBannerTeamEl = $("cmBannerTeam");
+if (cmBannerTeamEl) cmBannerTeamEl.onchange = () => cmBannerPatch({ team: cmBannerTeamEl.value });
+const cmAchievementFields = [["cmAchTitle", "title"], ["cmAchContent", "content"],
+  ["cmAchPlayer", "player"], ["cmAchHero", "hero"], ["cmAchRate", "winRate"], ["cmAchGames", "heroGames"]];
+function readAchievementDraft() {
+  return Object.fromEntries(cmAchievementFields.map(([id, key]) => [key, $(id).value.trim()]));
+}
+function paintAchievementDraft() {
+  const draft = readAchievementDraft();
+  const team = $("cmAchTeam").value;
+  $("cmAchPreviewTitle").textContent = draft.title || "填写成就标题";
+  $("cmAchPreviewContent").textContent = [team, draft.content, draft.player, draft.hero,
+    draft.heroGames && draft.heroGames + " 局", draft.winRate && draft.winRate + "%"].filter(Boolean).join(" / ");
+  $("cmAchStage").disabled = !team || !draft.title || $("cmAchStage").dataset.pending === "true";
+}
+for (const [id] of cmAchievementFields) $(id).addEventListener("input", paintAchievementDraft);
+$("cmAchTeam").onchange = () => {
+  $("cmAchPlayer").value = "";
+  cmFillAchievementPlayers();
+  paintAchievementDraft();
+};
+$("cmAchStage").onclick = async () => {
+  const button = $("cmAchStage");
+  button.dataset.pending = "true";
+  paintAchievementDraft();
+  try {
+    await cmBannerPatch({ ...cmBanner(), ...readAchievementDraft(), team: $("cmAchTeam").value,
+      type: "achievement", visible: true, winRateTeam: "", outPlayer: "", inPlayer: "" }, { requireSaved:true });
+    $("cmAchStatus").textContent = "已送入场景预览。核对后点「推送到直播端」。";
+  } catch {
+    $("cmAchStatus").textContent = "送入预览失败，草稿已保留。请重试。";
+  } finally {
+    delete button.dataset.pending;
+    paintAchievementDraft();
+  }
+};
+const cmAchPresetEl = $("cmAchPreset");
+const cmAchDataButton = $("cmAchLookupData");
+cmAchPresetEl.onchange = () => {
+  cmAchDataButton.hidden = cmAchPresetEl.value === "custom";
+  $("cmAchStatus").textContent = "";
+};
+let achievementEditVersion = 0;
+$("cmBannerAch").addEventListener("input", () => achievementEditVersion++);
+cmAchDataButton.onclick = async () => {
+  const team = ivTeams.find(item => item.name === $("cmAchTeam").value);
+  const currentSeries = () => String(state?.live?.context?.seriesId || ivTeamsSeriesId);
+  const seriesId = currentSeries();
+  const mode = cmAchPresetEl.value;
+  const draft = readAchievementDraft();
+  const status = $("cmAchStatus");
+  const version = achievementEditVersion;
+  if (!seriesId || ivTeamsSeriesId !== seriesId || !team?.id || (mode === "hero" && !draft.hero)) {
+    status.textContent = "请选择当前赛事的队伍；查询英雄数据时还需填写英雄。";
+    return;
+  }
+  cmAchDataButton.disabled = true;
+  status.textContent = "正在读取赛事数据…";
+  try {
+    const response = await fetch("/api/season/insights?" + new URLSearchParams({ seriesId }), { cache:"no-store" });
+    if (!response.ok) throw new Error("lookup_failed");
+    const data = await response.json();
+    if (version !== achievementEditVersion || currentSeries() !== seriesId || $("cmBannerAch").classList.contains("off")) {
+      status.textContent = "选项已变更，请重新读取赛事数据。";
+      return;
+    }
+    if (data.meta?.seriesId !== seriesId) throw new Error("wrong_series");
+    const teamId = String(team.id);
+    if (mode === "hero") {
+      const row = data.achievementHeroes.find(item => item.teamId === teamId && item.hero === draft.hero && item.player === draft.player);
+      if (!row) {
+        status.textContent = "当前赛事暂无该选择对应的已录入小局。";
+        return;
+      }
+      $("cmAchTitle").value = draft.hero + "赛事战绩";
+      $("cmAchContent").value = (draft.player || team.name) + "使用" + draft.hero + "出场 " + row.games + " 局，胜率 " + row.winRate + "%";
+      $("cmAchRate").value = row.winRate;
+      $("cmAchGames").value = row.games;
+      status.textContent = "数据来源为当前赛事已录入胜方的小局。";
+    } else {
+      const results = data.settledMatches.filter(item => item.status === "final" && item.teamIds.includes(teamId));
+      const wins = results.filter(item => item.winnerTeamId === teamId).length;
+      if (mode === "streak" && results.some(item => item.stage === "group")) {
+        status.textContent = "小组赛记录缺少实际比赛顺序，暂无法确认连胜。";
+        return;
+      }
+      let streak = 0;
+      for (const item of results) streak = item.winnerTeamId === teamId ? streak + 1 : 0;
+      const count = mode === "streak" ? streak : wins;
+      if (!count) {
+        status.textContent = "当前赛事没有符合条件的已结算大场。";
+        return;
+      }
+      $("cmAchTitle").value = mode === "streak" ? count + " 场连胜" : count === 1 ? "本届赛事首胜" : "本届赛事 " + count + " 胜";
+      $("cmAchContent").value = team.name + "获得" + $("cmAchTitle").value;
+      for (const id of ["cmAchPlayer", "cmAchHero", "cmAchRate", "cmAchGames"]) $(id).value = "";
+      status.textContent = "数据来源为当前赛事已结算的大场。";
+    }
+    paintAchievementDraft();
+    $("cmAchTitle").focus();
+  } catch {
+    status.textContent = "赛事数据读取失败，可以重试或手动填写。";
+  } finally {
+    cmAchDataButton.disabled = false;
+  }
+};
+const cmBannerLaneEl = $("cmBannerLane");
+if (cmBannerLaneEl) cmBannerLaneEl.onchange = () => cmBannerPatch({ lane: cmBannerLaneEl.value });
+const cmStageEl = $("cmStage");
+if (cmStageEl) cmStageEl.onchange = () => {
+  if (cmStageEl.value === "__custom__") {
+    const sub = $("cmSubtitle");
+    if (sub) sub.focus();
+    return;
+  }
+  cmPatch({ subtitle: cmStageEl.value });
+};
+[["cmBannerOut", "outPlayer"], ["cmBannerIn", "inPlayer"]].forEach(([id, key]) => {
+  const el = $(id);
+  if (el) el.addEventListener("input", () => cmBannerPatch({ [key]: el.value }));
+});
+$("cmRatePanel").ontoggle = () => {
+  if (!$("cmRatePanel").open || cmRateOpened) return;
+  cmRateOpened = true;
+  const banner = cmBanner();
+  if (!banner.winRateTeam || !banner.hero) return;
+  $("cmRateTeam").value = banner.winRateTeam;
+  if (!$("cmRateTeam").value) return;
+  $("cmRateHero").value = banner.hero;
+  cmFillRatePlayers();
+  $("cmRatePlayer").value = banner.player || "";
+  if ($("cmRatePlayer").selectedIndex < 0) $("cmRatePlayer").value = "";
+  cmRateHasPreview = true;
+  sayLookup(`${banner.winRateTeam}｜${banner.hero}｜出场 ${banner.heroGames} 场｜胜率 ${banner.winRate}%`, false);
+  $("cmRateResult").hidden = false;
+};
+$("cmRateForm").onsubmit = (event) => {
+  event.preventDefault();
+  cmLookupHeroRate();
+};
+$("cmLookupRetry").onclick = () => $("cmRateForm").requestSubmit();
+$("cmRateTeam").onchange = () => {
+  $("cmRatePlayer").value = "";
+  cmFillRatePlayers();
+  cmInvalidateRate();
+};
+$("cmRateHero").oninput = cmInvalidateRate;
+$("cmRatePlayer").onchange = () => cmBannerPatch({ player: $("cmRatePlayer").value });
+$("cmRateVisible").onchange = () => cmBannerPatch({ visible: $("cmRateVisible").checked });
+for (const [id, key] of [
+  ["cmRateTitle", "title"], ["cmRateContent", "content"],
+  ["cmRateValue", "winRate"], ["cmRateGames", "heroGames"],
+]) {
+  $(id).oninput = () => cmBannerPatch({ [key]: $(id).value });
+}
+loadCmHeroes();
+function syncCmForm() {
+  const s = cmSettings();
+  const map = {
+    cmTitle: "title", cmSubtitle: "subtitle",
+    cmLeftName: "leftName", cmLeftRole: "leftRole",
+    cmCenterName: "centerName", cmCenterRole: "centerRole",
+    cmRightName: "rightName", cmRightRole: "rightRole",
+  };
+  for (const [id, key] of Object.entries(map)) {
+    const el = $(id);
+    if (el && document.activeElement !== el) el.value = s[key] || "";
+  }
+  const count = $("cmCount");
+  if (count) count.value = String(s.count || 3);
+  const stage = $("cmStage");
+  if (stage) stage.value = ["赛前解说", "局间解说", "赛后解说"].includes(s.subtitle) ? s.subtitle : "__custom__";
+  const sc = cmScore();
+  const scBlue = $("cmScoreBlue"), scRed = $("cmScoreRed"), scBo = $("cmBo");
+  const match = state?.live?.gameLive;
+  const followsMatch = match?.assigned === true;
+  $("cmScoreHeading").textContent = followsMatch
+    ? "大场比分（" + match.blue.name + " / " + match.red.name + "）"
+    : "大场比分（导播手填）";
+  for (const id of ["cmScoreBlue", "cmScoreRed", "cmBluePlus", "cmRedPlus", "cmScoreZero"]) {
+    $(id).disabled = followsMatch;
+  }
+  if (followsMatch) {
+    sc.blue = match.blue.score;
+    sc.red = match.red.score;
+  }
+  if (scBlue && document.activeElement !== scBlue) scBlue.value = String(sc.blue == null || sc.blue === "" ? 0 : sc.blue);
+  if (scRed && document.activeElement !== scRed) scRed.value = String(sc.red == null || sc.red === "" ? 0 : sc.red);
+  if (scBo) scBo.value = String(sc.bo == null ? "auto" : sc.bo);
+  const b = cmBanner();
+  if (!$("cmBannerTeam")?.options.length) cmFillTeams();
+  const setVal = (id, v) => {
+    const el = $(id);
+    if (el && document.activeElement !== el) el.value = v == null ? "" : v;
+  };
+  setVal("cmBannerTeam", b.team || "");
+  setVal("cmBannerLane", b.lane || "打野");
+  setVal("cmBannerOut", b.outPlayer || "");
+  setVal("cmBannerIn", b.inPlayer || "");
+  if (!cmAchievementInitialized && b.type === "achievement" && !b.winRateTeam) {
+    cmAchievementInitialized = true;
+    for (const [id, key] of cmAchievementFields) setVal(id, b[key]);
+    setVal("cmAchTeam", b.team);
+    cmFillAchievementPlayers();
+  }
+  if ($("cmRateVisible") !== document.activeElement) $("cmRateVisible").checked = !!b.visible;
+  setVal("cmRateTitle", b.title);
+  setVal("cmRateContent", b.content);
+  setVal("cmRateValue", b.winRate);
+  setVal("cmRateGames", b.heroGames);
+  paintCmPeopleFields();
+  paintCmBannerFields();
+}
+$("btnRotateObs").onclick = async () => {
+  if (!confirm("重置后旧 OBS 链接将失效，所有直播软件都需要替换新链接。继续？")) return;
+  try {
+    const response = await fetch("/api/obs-links", {method:"POST"});
+    if (!response.ok) throw new Error("重置失败");
+    if (window.__pkSay) window.__pkSay("凭证已重置，请重新复制 OBS 地址");
+  } catch (error) { if (window.__pkSay) window.__pkSay(error.message); }
+};
+$("btnCopyObs").onclick = async () => {
+  try {
+    const response = await fetch("/api/obs-links", {cache:"no-store"});
+    if (!response.ok) throw new Error("生成链接失败");
+    const data = await response.json();
+    const link = new URL($("obsUrl").textContent);
+    link.searchParams.set("obs_token", data.token);
+    await navigator.clipboard.writeText(link.href);
+    $("btnCopyObs").textContent = "已复制";
+    setTimeout(() => { $("btnCopyObs").textContent = "复制地址"; }, 1200);
+  } catch {
+    $("btnCopyObs").textContent = "复制失败";
+  }
+};
+
+/* ================= 队伍库 ================= */
+let teams = [];
+let teamSeriesId = "";
+let teamRevision = "";
+
+function teamMsg(text, ok) {
+  const el = $("teamMsg");
+  el.className = "msg " + (ok ? "ok" : "bad");
+  el.textContent = text;
+  if (ok) setTimeout(() => { el.className = "msg"; }, 2400);
+}
+
+function paintTeams() {
+  const grid = $("teamGrid");
+  if (!grid) return;
+  grid.replaceChildren();
+  $("teamEmpty").style.display = teams.length ? "none" : "block";
+  $("teamBadge").textContent = String(teams.length);
+
+  for (const t of teams) {
+    const card = document.createElement("div");
+    card.className = "team";
+
+    const head = document.createElement("div");
+    head.className = "name";
+    if (t.logo) {
+      const img = document.createElement("img");
+      img.className = "logo";
+      img.src = t.logo;
+      img.alt = "";
+      img.onerror = () => img.remove();
+      head.append(img);
+    }
+    const nm = document.createElement("span");
+    nm.textContent = t.name;
+    head.append(nm);
+    card.append(head);
+
+    for (const p of t.players || []) {
+      const row = document.createElement("div");
+      row.className = "p";
+      const lane = document.createElement("span");
+      lane.className = "lane";
+      lane.textContent = p.lane || "";
+      const name = document.createElement("span");
+      name.textContent = p.name || "—";
+      const rn = document.createElement("span");
+      rn.className = "rn";
+      rn.textContent = p.realName || "";
+      row.append(lane, name, rn);
+      card.append(row);
+    }
+    grid.append(card);
+  }
+}
+
+async function loadTeams() {
+  if (!$("teamGrid")) return;
+  try {
+    teamSeriesId = (state && state.live && state.live.context && state.live.context.seriesId) || "";
+    if (!teamSeriesId) {
+      const lib = await fetch("/api/store/library", { cache: "no-store" }).then((r) => r.json());
+      teamSeriesId = lib.currentId || (lib.series && lib.series[0] && lib.series[0].id) || "";
+    }
+    const r = await fetch("/api/competition/teams?seriesId=" + encodeURIComponent(teamSeriesId), { cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.message || d.error || "读取队伍失败");
+    teamRevision = d.revision || "";
+    teams = Array.isArray(d.teams) ? d.teams.map((t) => ({
+      ...t,
+      players: (t.players || []).map((name, i) => ({ name, realName: t.playerMeta && t.playerMeta[i] && t.playerMeta[i].realName || "", lane: t.playerLanes && t.playerLanes[i] || "" })),
+    })) : [];
+    paintTeams();
+    if (teams.length && $("teamJson") && !$("teamJson").value.trim()) {
+      $("teamJson").value = JSON.stringify(teams, null, 2);
+    }
+  } catch {
+    teamMsg("读取队伍名单失败", false);
+  }
+}
+
+function parseTeams(text) {
+  const data = JSON.parse(text);
+  const list = Array.isArray(data) ? data : (Array.isArray(data.teams) ? data.teams : null);
+  if (!list) throw new Error("应为数组，或含 teams 数组的对象");
+  if (!list.length) throw new Error("名单为空");
+  return list;
+}
+
+/* 统一外壳里队伍录入口由生成器「队伍库」面板承担；这些元素不存在时跳过绑定，
+   否则会抛错并中断后续的连接与渲染逻辑。 */
+if (!$("btnTeamSave")) { /* 无独立队伍页，跳过 */ } else {
+$("btnTeamSave").onclick = async () => {
+  let list;
+  try {
+    list = parseTeams($("teamJson").value.trim());
+  } catch (e) {
+    return teamMsg("解析失败：" + e.message, false);
+  }
+  try {
+    const res = await fetch("/api/competition/teams?seriesId=" + encodeURIComponent(teamSeriesId), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teams: list, revision: teamRevision }),
+    });
+    const d = await res.json();
+    if (res.status === 409) {
+      return teamMsg("队伍资料已被其他页面修改。请刷新页面读取最新名单，再重新应用你的修改。", false);
+    }
+    if (!res.ok) throw new Error(d.message || d.error);
+    teamRevision = d.revision || teamRevision;
+    teams = d.teams || [];
+    paintTeams();
+    teamMsg("已保存 " + teams.length + " 支队伍", true);
+  } catch (e) {
+    teamMsg("保存失败：" + e.message, false);
+  }
+};
+
+$("btnTeamClear").onclick = () => { $("teamJson").value = ""; teamMsg("已清空输入框（未保存）", true); };
+
+$("teamFile").onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  $("teamJson").value = await f.text();
+  teamMsg("已读入 " + f.name + "，点「保存名单」生效", true);
+  e.target.value = "";
+};
+
+$("btnTeamSample").onclick = () => {
+  $("teamJson").value = JSON.stringify([
+    { name: "成都AG超玩会", logo: "", players: [
+      { name: "轩染", realName: "刘明", lane: "对抗路" },
+      { name: "钟意", realName: "陈家豪", lane: "打野" },
+      { name: "长生", realName: "谢承峻", lane: "中路" },
+      { name: "一诺", realName: "徐必成", lane: "发育路" },
+      { name: "大帅", realName: "孟家俊", lane: "游走" },
+    ] },
+  ], null, 2);
+  teamMsg("已填入示例，可直接保存", true);
+};
+}
+
+/* ================= BP 操作台 ================= */
+let bpSel = null;
+let heroes = [];
+
+async function loadHeroes() {
+  try {
+    const d = await (await fetch("/api/heroes")).json();
+    heroes = Object.keys(d.heroes || {}).sort((a, b) => a.localeCompare(b, "zh"));
+    const py = {};
+    for (const [name, list] of Object.entries(d.heroes || {})) {
+      const rec = (list || [])[0] || {};
+      py[name] = (rec.hero || "").toLowerCase();
+    }
+    window.__heroIndex = d.heroes || {};
+    $("peakHeroes").replaceChildren(...heroes.map(hero => new Option(hero)));
+    window.__heroPinyin = py;
+    if (state?.preview.scene === "bp") paintGrid();
+  } catch { /* 素材索引不可用时静默降级 */ }
+}
+
+function heroThumbOf(name) {
+  const list = (window.__heroIndex || {})[name];
+  const rec = list && list.find((x) => x.thumb || x.opt);
+  return rec ? "/thumb/" + (rec.thumb || rec.opt) : "";
+}
+
+const heroButtons = new Map();
+let gridHeroes;
+let gridQuery;
+let gridSelection;
+let gridSelectable;
+let gridUsed = new Set();
+
+function paintGrid() {
+  const box = $("bpGrid");
+  const query = $("bpSearch").value.trim().toLowerCase();
+  const activeBp = state?.live?.bp;
+  const bp = activeBp?.selectionKey == null || activeBp.selectionKey === bpExpectation().selectionKey
+    ? activeBp : null;
+  const used = new Set([
+    ...(bp?.bans.blue || []), ...(bp?.bans.red || []),
+    ...(bp?.picks.blue || []), ...(bp?.picks.red || []),
+    ...(bp?.pending?.heroes || []),
+  ]);
+  const selectable = canPreselectBp();
+  const rebuild = gridHeroes !== heroes;
+  if (rebuild) {
+    gridHeroes = heroes;
+    heroButtons.clear();
+    const fragment = document.createDocumentFragment();
+    for (const name of heroes) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "bp-hero";
+      const src = heroThumbOf(name);
+      if (src) {
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = "";
+        img.loading = "lazy";
+        img.decoding = "async";
+        button.append(img);
+      }
+      const label = document.createElement("span");
+      label.textContent = name;
+      button.append(label);
+      button.onclick = () => {
+        if (!canPreselectBp()) return;
+        bpSel = bpSel === name ? null : name;
+        paintGrid();
+        paintBpPicked(state.live.bp);
+        if (bpSel && stageMode !== "preview") document.querySelector('.seg button[data-mode="preview"]').click();
+        else syncFrame();
+      };
+      heroButtons.set(name, button);
+      fragment.append(button);
+    }
+    box.replaceChildren(fragment);
+  }
+  if (rebuild || gridQuery !== query) {
+    for (const [name, button] of heroButtons) {
+      const hidden = Boolean(query && !name.toLowerCase().includes(query)
+        && !(window.__heroPinyin?.[name] || "").includes(query));
+      if (button.hidden !== hidden) button.hidden = hidden;
+    }
+    gridQuery = query;
+  }
+  const availabilityChanged = rebuild || gridSelectable !== selectable;
+  const affected = availabilityChanged ? heroButtons.keys() : new Set([...gridUsed, ...used]);
+  for (const name of affected) {
+    const button = heroButtons.get(name);
+    if (!button || (!availabilityChanged && gridUsed.has(name) === used.has(name))) continue;
+    button.disabled = !selectable || used.has(name);
+    button.classList.toggle("used", used.has(name));
+  }
+  if (rebuild) for (const button of heroButtons.values()) button.setAttribute("aria-pressed", "false");
+  if (rebuild || gridSelection !== bpSel) {
+    for (const name of new Set([gridSelection, bpSel])) {
+      const button = heroButtons.get(name);
+      if (!button) continue;
+      button.classList.toggle("on", bpSel === name);
+      button.setAttribute("aria-pressed", String(bpSel === name));
+    }
+  }
+  gridSelection = bpSel;
+  gridSelectable = selectable;
+  gridUsed = used;
+}
+
+function paintBpPicked(bp) {
+  const pending = bp.pending || { filled: 0, size: 1 };
+  const multi = pending.size > 1;
+  $("bpPicked").textContent = (multi
+    ? "本步已锁 " + pending.filled + " / " + pending.size + (pending.heroes.length ? "：" + pending.heroes.join("、") : "")
+    : "") + (bpSel ? "　待锁：" + bpSel : (multi ? "" : "未选英雄"));
+  $("bpLock").disabled = !bpSel || bp.finished || bpMutationPending;
+}
+
+let bpStepKey;
+let bpSourceKey;
+let bpMutationPending = false;
+
+function canPreselectBp() {
+  const bp = state?.live?.bp;
+  return Boolean(bp && !bp.finished
+    && (bp.selectionKey == null || bp.selectionKey === bpExpectation().selectionKey));
+}
+
+function paintBpOps() {
+  const ops = $("bpOps");
+  if (!ops || !state) return;
+  const active = state.preview.scene === "bp";
+  ops.classList.toggle("on", active);
+  if (!active) { bpSel = null; return; }
+  paintBpBackground();
+  paintBpPromos();
+  const b = state.live.bp;
+  const sourceKey = bpExpectation().selectionKey;
+  if (sourceKey !== bpSourceKey) {
+    bpSourceKey = sourceKey;
+    $("bpDataSync").textContent = "";
+    $("bpSaveData").hidden = true;
+  }
+  const stepKey = JSON.stringify([sourceKey, b?.step.current, b?.activeParty, b?.phase, b?.pending?.filled, b?.finished]);
+  if (bpStepKey !== stepKey) bpSel = null;
+  bpStepKey = stepKey;
+  paintGrid();
+  const otherGame = b?.selectionKey != null && b.selectionKey !== bpExpectation().selectionKey;
+  const finished = Boolean(b?.finished && !otherGame);
+  $("bpFinishedActions").hidden = !finished;
+  $("bpStart").hidden = finished;
+  $("bpNextGame").disabled = bpNextGameBusy || !state.live.context?.gameId || !state.live.context?.matchKey;
+  paintBpLanes(otherGame ? null : b);
+  const teams = b && !otherGame ? b.teams : null;
+  $("bpBlue").textContent = "蓝方 · " + (teams?.blue || state.live.context?.blueTeam || "未指定");
+  $("bpRed").textContent = "红方 · " + (teams?.red || state.live.context?.redTeam || "未指定");
+  if (!b || otherGame) {
+    $("bpStat").textContent = otherGame ? "当前小局的 BP 尚未开始" : "未开始";
+    $("bpPicked").textContent = "未选英雄";
+    $("bpLock").disabled = true;
+  } else {
+    const pend = b.pending || { filled: 0, size: 1 };
+    const multi = pend.size > 1;
+    $("bpStat").textContent = "阶段 " + b.phaseLabel + " · 计步 " + b.step.current + " / " + b.step.total + " · " +
+      (b.finished ? "本局结束" : (b.activeParty === "blue" ? "蓝方行动" : "红方行动")) +
+      (multi ? " · 本步还需 " + (pend.size - pend.filled) + " 个" : "");
+    paintBpPicked(b);
+    $("bpLock").textContent = bpMutationPending ? "正在提交…"
+      : b.phaseLabel === "禁用" ? "锁定禁用" : (multi ? "锁定选择" : "锁定");
+  }
+  $("bpUndo").disabled = bpMutationPending || otherGame || !(b?.canUndo || b?.pending?.filled);
+  $("bpRedo").disabled = bpMutationPending || otherGame || !b?.canRedo;
+  $("bpResetAll").disabled = bpMutationPending || otherGame || !b;
+  $("bpEmpty").disabled = bpMutationPending || otherGame || !b?.canSkip;
+  $("bpEmpty").textContent = b?.phaseLabel === "禁用" ? "空 Ban" : "跳过本手";
+  $("bpStart").disabled = bpMutationPending || Boolean(b && !b.finished && !otherGame);
+}
+
+function bpExpectation() {
+  const { context, bp } = state.live;
+  return {
+    selectionKey: JSON.stringify([context?.seriesId, context?.matchKey, context?.gameId].map(id => String(id ?? ""))),
+    snapshot: bp ?? null,
+  };
+}
+
+async function bpPost(action, body, expected = bpExpectation()) {
+  const r = await fetch("/api/director/" + action, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, expected }),
+  });
+  const d = await r.json();
+  if (d && d.live !== undefined) {
+    if (["preview", "onAir", "live"].every(key => (d[key]?.revision ?? 0) >= (state[key]?.revision ?? 0))) state = d;
+    const label = $("bpDataSync");
+    if (d.bpDataSync && expected.selectionKey === bpExpectation().selectionKey) {
+      label.textContent = { saved:"本局 BP 已同步到对局数据", unlinked:"请在对局数据选择已建好的小局，并确认双方队伍",
+        failed:"本局 BP 保存失败，可重试同步" }[d.bpDataSync] || "";
+      $("bpSaveData").hidden = d.bpDataSync !== "failed";
+    }
+  }
+  else if (d && d.error) {
+    if (window.__pkSay) window.__pkSay("操作失败：" + (d.message || d.error));
+  }
+  return d;
+}
+
+const bpBackgroundFields = { bpBackgroundFit:"fit", bpBackgroundZoom:"zoom",
+  bpBackgroundX:"x", bpBackgroundY:"y" };
+const defaultBpBackground = { fit:"cover", zoom:100, x:50, y:50 };
+let bpBackgroundBusy = false;
+
+function paintBpBackground() {
+  const background = state?.preview?.settings?.bp?.background;
+  $("bpBackgroundFile").disabled = bpBackgroundBusy;
+  $("bpBackgroundReset").disabled = bpBackgroundBusy || !background?.id;
+  $("bpBackgroundControls").disabled = bpBackgroundBusy || !background?.id;
+  for (const [id, key] of Object.entries(bpBackgroundFields)) {
+    if (document.activeElement !== $(id)) $(id).value = background?.[key] ?? defaultBpBackground[key];
+  }
+}
+
+async function editBpBackground(makeBackground, exclusive = true) {
+  if (bpBackgroundBusy) return;
+  if (exclusive) {
+    bpBackgroundBusy = true;
+    paintBpBackground();
+  }
+  const status = $("bpBackgroundStatus");
+  try {
+    const background = await makeBackground();
+    const next = await post("settings", { id:"bp", patch:{ background } });
+    if (!next?.preview || next.error
+      || JSON.stringify(next.preview.settings.bp?.background) !== JSON.stringify(background))
+      throw new Error(next?.message || "背景设置未保存");
+    state = next;
+    if (state.preview.scene === "bp" && stageMode !== "preview")
+      document.querySelector('.seg button[data-mode="preview"]').click();
+    status.textContent = "背景预览已更新";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    if (exclusive) bpBackgroundBusy = false;
+    paint();
+    syncFrame();
+  }
+}
+
+async function uploadBpImage(file) {
+  if (file.size > 4 * 1024 * 1024) throw new Error("图片需小于或等于 4 MiB");
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode().catch(() => { throw new Error("无法打开这张图片"); });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const encoded = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("读取图片失败"));
+    reader.readAsDataURL(file);
+  });
+  const response = await fetch("/api/director/bp-background", {
+    method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ image:encoded }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "背景上传失败");
+  return data.id;
+}
+
+$("bpBackgroundFile").onchange = async (event) => {
+  const input = event.currentTarget;
+  const file = input.files[0];
+  if (!file) return;
+  $("bpBackgroundStatus").textContent = "正在上传背景…";
+  await editBpBackground(async () => ({ ...defaultBpBackground, id:await uploadBpImage(file) }));
+  input.value = "";
+};
+
+const bpPromoRows = $$("[data-bp-promo]");
+function paintBpPromos() {
+  for (const row of bpPromoRows) {
+    const input = row.querySelector("[data-promo-text]");
+    const promo = state?.preview?.settings?.bp?.[row.dataset.bpPromo];
+    if (document.activeElement !== input) input.value = promo?.text || "";
+  }
+}
+
+async function editBpPromo(row, patch) {
+  const key = row.dataset.bpPromo;
+  const current = pendingDraft["settings:bp"]?.value[key] ?? state.preview.settings.bp?.[key];
+  const promo = { ...current, ...patch };
+  const status = row.querySelector("[data-promo-status]");
+  try {
+    const next = await post("settings", { id:"bp", patch:{ [key]:promo } });
+    if (next?.error || JSON.stringify(next?.preview?.settings?.bp?.[key]) !== JSON.stringify(promo))
+      throw new Error(next?.message || "宣传栏未保存");
+    state = next;
+    if (state.preview.scene === "bp" && stageMode !== "preview")
+      document.querySelector('.seg button[data-mode="preview"]').click();
+    paint();
+    syncFrame();
+    status.textContent = "预览已更新";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+for (const row of bpPromoRows) {
+  const text = row.querySelector("[data-promo-text]");
+  const input = row.querySelector("[data-promo-file]");
+  const clear = row.querySelector("[data-promo-clear]");
+  text.onchange = () => editBpPromo(row, { text:text.value.trim() });
+  clear.onclick = () => editBpPromo(row, { text:"", id:null });
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.disabled = true;
+    clear.disabled = true;
+    try {
+      const id = await uploadBpImage(file);
+      await editBpPromo(row, { id });
+    } catch (error) {
+      row.querySelector("[data-promo-status]").textContent = error.message;
+    } finally {
+      input.value = "";
+      input.disabled = false;
+      clear.disabled = false;
+    }
+  };
+}
+
+$("bpBackgroundReset").onclick = () => editBpBackground(() => null);
+for (const [id, key] of Object.entries(bpBackgroundFields)) {
+  $(id).onchange = () => editBpBackground(() => ({
+    ...(pendingDraft["settings:bp"]?.value.background || state.preview.settings.bp.background),
+    [key]:key === "fit" ? $(id).value : Number($(id).value),
+  }), false);
+}
+
+function paintBpLanes(bp) {
+  const host = $("bpLaneFields");
+  const data = ["blue", "red"].map(side => {
+    const heroes = [...(bp?.picks?.[side] || []),
+      ...(bp?.activeParty === side && bp?.phase === "pick" ? bp.pending?.heroes || [] : [])].filter(Boolean);
+    return { side, heroes, order:bp?.laneOrder?.[side] || LANES };
+  });
+  const key = JSON.stringify(data);
+  if (host.dataset.key === key) return;
+  host.dataset.key = key;
+  host.replaceChildren();
+  for (const { side, heroes, order } of data) {
+    const team = side === "blue" ? "蓝方" : "红方";
+    const column = document.createElement("fieldset");
+    const heading = document.createElement("legend");
+    heading.textContent = team;
+    column.append(heading);
+    if (!heroes.length) {
+      const empty = document.createElement("p");
+      empty.className = "kv";
+      empty.textContent = "尚未锁定英雄";
+      column.append(empty);
+    }
+    heroes.forEach((hero, index) => {
+      const label = document.createElement("label");
+      const name = document.createElement("span");
+      name.textContent = hero;
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", team + " " + hero + "分路");
+      select.append(...LANES.map(lane => new Option(lane, lane)));
+      select.value = order[index];
+      select.onchange = async () => {
+        select.disabled = true;
+        try { await bpPost("bp/lane", { side, hero, lane:select.value }); }
+        finally { select.value = order[index]; select.disabled = false; paint(); syncFrame(); }
+      };
+      label.append(name, select);
+      column.append(label);
+    });
+    host.append(column);
+  }
+}
+
+let bpNextGameBusy = false;
+function bindBp() {
+  $("bpGoLineup").onclick = () => openDirectorScene("lineup");
+  $("bpGoGameLive").onclick = () => openDirectorScene("game-live");
+  $("bpNextGame").onclick = async () => {
+    if (bpNextGameBusy || !state?.live.bp?.finished) return;
+    const context = state.live.context;
+    bpNextGameBusy = true;
+    paintBpOps();
+    try {
+      const archived = await bpPost("bp/save");
+      if (archived?.bpDataSync !== "saved") throw new Error("本局 BP 尚未存入对局数据，请确认当前小局后重试。");
+      const generator = await prepareChartEngine();
+      const gameId = await generator.prepareNextBpGame(context);
+      const latest = await (await fetch('/api/director/state', { cache:"no-store" })).json();
+      const selected = latest.live?.context;
+      if (selected?.gameId !== gameId || selected.seriesId !== context.seriesId || selected.matchKey !== context.matchKey) {
+        throw new Error("下一局尚未同步到导播台，请检查当前场次。");
+      }
+      state = latest;
+      paint();
+      syncFrame();
+      const next = await bpPost("bp/start", {});
+      if (next?.error || !next?.live?.bp) throw new Error(next?.message || "未能开始下一局 BP。");
+    } catch (error) {
+      $("bpDataSync").textContent = error.message;
+    } finally {
+      bpNextGameBusy = false;
+      paint();
+      syncFrame();
+    }
+  };
+  $("bpSaveData").onclick = async () => { await bpPost("bp/save"); paint(); syncFrame(); };
+  $("bpStart").onclick = async () => {
+    const expected = bpExpectation();
+    const ctx = state.live.context;
+    /* 两队优先用「赛间板」里选好的，没选就退回队伍库前两支 */
+    if (!ivTeams.length) await loadIvTeams();
+    const iv = ivSettings();
+    const blue = (ctx && ctx.blueTeam) || iv.blueTeam || (ivTeams[0] && ivTeams[0].name) || "蓝方";
+    const red  = (ctx && ctx.redTeam)  || iv.redTeam  || (ivTeams[1] && ivTeams[1].name) || "红方";
+    await bpPost("bp/start", { teams: { blue, red } }, expected);
+    bpSel = null; paint(); syncFrame();
+  };
+  async function lockBp(heroId) {
+    if (bpMutationPending) return;
+    bpMutationPending = true;
+    paintBpOps();
+    try {
+      await bpPost("bp/lock", { heroId });
+    } catch {
+      window.__pkSay?.("未收到 BP 操作回执，请检查当前手次后重试。");
+    } finally {
+      bpMutationPending = false;
+      paintBpOps();
+      syncFrame();
+    }
+  }
+  $("bpLock").onclick = () => lockBp(bpSel);
+  $("bpEmpty").onclick = () => lockBp(null);
+  $("bpUndo").onclick = async () => { await bpPost("bp/undo"); paint(); syncFrame(); };
+  $("bpRedo").onclick = async () => { await bpPost("bp/redo"); paint(); syncFrame(); };
+  $("bpResetAll").onclick = async () => {
+    if (!window.confirm("重置本局？将清空全部禁选与历史。")) return;
+    await bpPost("bp/reset"); bpSel = null; paint(); syncFrame();
+  };
+  $("bpSearch").oninput = () => paintGrid();
+  loadHeroes();
+}
+if ($("bpStart")) bindBp();
+document.addEventListener("focusin", event => {
+  if (["ivBlue","ivRed","cmBannerTeam","cmAchTeam","cmRateTeam"].includes(event.target.id)) loadIvTeams(true);
+});
+loadIvTeams();
+
+/* ================= 连接 ================= */
+function connectDirector() {
+  const source = new EventSource("/api/director/stream");
+  const setConn = (t) => { const el = $("connLabel"); if (el) el.textContent = t; };
+  source.addEventListener("hello", (e) => {
+    setConn("已连接");
+    state = JSON.parse(e.data);
+    window.__pkDirectorReady = true;
+    paint();
+    syncFrame();
+    $("pkcStartup")?.remove();
+    applyContextToInterval().catch(() => {});
+    if (window.__wkView === "bp" && !bpViewInitialized) openDirectorScene("bp");
+  });
+  source.addEventListener("preview", (e) => { state = JSON.parse(e.data); paint(); syncFrame(); });
+  source.addEventListener("onAir", (e) => { state = JSON.parse(e.data); paint(); syncFrame(); });
+  source.addEventListener("live", (e) => {
+    state = JSON.parse(e.data);
+    paint();
+    syncFrame();
+    applyContextToInterval().catch(() => {});
+  });
+  const sendBpCue = cue => $("stageFrame").contentWindow?.postMessage({
+    type: "pkc:monitor-bp-cue", cue,
+  }, location.origin);
+  source.addEventListener("bp-pick", event => {
+    const scene = stageMode === "preview" ? state?.preview.scene : state?.onAir.scene;
+    if (scene === "bp") sendBpCue(JSON.parse(event.data));
+  });
+  source.addEventListener("bp-pick-clear", () => sendBpCue(null));
+  source.addEventListener("error", () => { sendBpCue(null); setConn("已断开，重连中…"); });
+}
+let bpViewInitialized = false;
+async function openDirectorScene(scene) {
+  if (!state) return;
+  if (scene === "bp") bpViewInitialized = true;
+  document.querySelector('.seg button[data-mode="preview"]')?.click();
+  try {
+    if (state.preview.scene !== scene) {
+      const next = await post("scene", { id: scene }, { rememberScene: false });
+      if (!next?.preview || next.error) throw new Error(next?.message || next?.error || "未能切换预览");
+      state = next;
+    }
+    paint();
+    syncFrame();
+  } catch (error) {
+    if (scene === "bp") bpViewInitialized = false;
+    $("pushState").textContent = "无法打开场景：" + error.message;
+  }
+}
+
+window.addEventListener("pkc:view", (event) => {
+  const scene = event.detail?.name;
+  if (scene === "bp" || scene === "spotlight") openDirectorScene(scene);
+});
+
+const portEl = $("portLabel"); if (portEl) portEl.textContent = location.port || "80";
+fetch("/api/director/state", { cache: "no-store" }).then(r => {
+  if (!r.ok) throw new Error("导播状态读取失败");
+  return r.json();
+}).then(async s => {
+  state = s;
+  for (const id of ["commentary", "interval", "game-live"]) {
+    const pending = pendingDraft["settings:" + id];
+    if (pending) state = await post("settings", { id, patch: pending.value }) || state;
+  }
+  restoreDirectorDraft(s.directorDraft);
+  if (window.__wkView === "bp") await openDirectorScene("bp");
+  window.__pkDirectorReady = true;
+  paint();
+  if ($("spotlightRoster").dataset.dirty === "true") drawSpotlightEditorPreview();
+  syncFrame();
+  $("pkcStartup")?.remove();
+  applyContextToInterval().catch(() => {});
+}).catch((err) => {
+  const status = $("pkcStartup");
+  if (status) {
+    status.querySelector("progress").hidden = true;
+    status.querySelector('[role="status"]').textContent = "导播状态读取失败，正在等待实时连接…";
+  }
+  console.error("状态接口失败", err);
+}).finally(connectDirector);
+loadTeams();
+})();
+
+</script>
+<script src="/assets/shell.js?v=bp-workspace"></script>
+</body>
+</html>
+

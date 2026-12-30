@@ -1,0 +1,28 @@
+CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE ROLE authenticator;CREATE SCHEMA auth;
+ CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('request.jwt.claims',true),'')::jsonb $$;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (auth.jwt()->>'sub')::uuid $$;
+ CREATE TABLE auth.users(id uuid PRIMARY KEY,banned_until timestamptz,deleted_at timestamptz);
+ CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid NOT NULL,not_after timestamptz);CREATE TABLE auth.identities(user_id uuid);
+ CREATE SCHEMA pkc_oa_enrollment;CREATE TABLE pkc_oa_enrollment.season(id text,archived boolean);INSERT INTO pkc_oa_enrollment.season VALUES('2027-spring',false);
+ CREATE TABLE pkc_oa_enrollment.spring_application(user_id uuid,version int);CREATE TABLE pkc_oa_enrollment.spring_profiles(user_id uuid);CREATE TABLE pkc_oa_enrollment.spring_recruitment_profile(user_id uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_prereg_cancellations(season text,user_id uuid,application_version int);
+ CREATE TABLE pkc_oa_enrollment.spring_members(user_id uuid);CREATE TABLE pkc_oa_enrollment.spring_teams(captain_id uuid);
+ CREATE TABLE pkc_oa_enrollment.accepted_members(season text,user_id uuid);CREATE TABLE pkc_oa_enrollment.spring_join_requests(user_id uuid,action text);
+ CREATE TABLE pkc_oa_enrollment.spring_reviewers(user_id uuid,enabled boolean);
+ CREATE SCHEMA pkc_points_wallet;CREATE TABLE pkc_points_wallet.cutover(singleton boolean);INSERT INTO pkc_points_wallet.cutover VALUES(true);
+ CREATE TABLE pkc_points_wallet.accounts(user_id uuid,balance bigint);
+ CREATE SCHEMA pkc_points_shop;CREATE TABLE pkc_points_shop.orders(user_id uuid,status text);
+ CREATE FUNCTION pkc_points_shop.historical_balance(actor uuid) RETURNS bigint LANGUAGE sql STABLE AS $$ SELECT coalesce((SELECT balance FROM pkc_points_wallet.accounts WHERE user_id=actor),0) $$;
+ CREATE TABLE public.site_accounts(user_id uuid,nickname text);
+
+ CREATE TABLE pkc_points_wallet.entries(user_id uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_application_consent(applicant uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_card_identity_result(applicant uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_review_log(applicant_id uuid,reviewer_id uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_card_reviewer_bindings(reviewer_subject uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_card_qualification_intents(reviewer_subject uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_card_qualification_receipts(reviewer_subject uuid);
+ CREATE TABLE pkc_oa_enrollment.spring_captain_transfers(from_user uuid,to_user uuid);
+ CREATE TABLE pkc_oa_enrollment.weekly_availability_votes(voter uuid);
+ CREATE TABLE pkc_oa_enrollment.weekly_availability_submissions(submitted_by uuid);
+ CREATE TABLE pkc_oa_enrollment.weekly_availability_consents(user_id uuid);

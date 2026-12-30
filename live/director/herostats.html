@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN" data-pkc-language-interface data-pkc-title-en="Hero Win Rates · PKC">
+<head><script src="/assets/pkc-language.js"></script><link rel="stylesheet" href="/assets/pkc-language.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="查看 PKC 赛事英雄胜率、队伍英雄池并录入禁用数据。">
+<title>英雄胜率 · PKC 赛事工作台</title>
+<link rel="stylesheet" href="/assets/design-tokens.css">
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · scope: app · built: the project · redesign: full app screen · v2.0.0
+ * pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: V, page-specific colours now resolve through the shared workbench system.
+ */
+  :root{
+    --bg:var(--color-surface-sunken); --card:var(--color-surface); --ink:var(--color-ink);
+    --sub:var(--color-muted); --line:var(--color-line);
+    --blue:var(--color-primary); --blue2:var(--color-primary-dark); --gold:var(--color-gold);
+    --red:var(--color-negative); --green:var(--color-positive);
+    --shadow:var(--shadow-soft); --radius:var(--radius-shell);
+  }
+  *{box-sizing:border-box}
+  html,body{overflow-x:clip}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font-body)}
+  h1,h2,h3{text-wrap:balance}
+  button:active{transform:translateY(1px)}
+  .wrap{padding:var(--space-4) var(--space-5) var(--space-10);max-width:1500px;margin:0 auto}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .top{display:flex;justify-content:space-between;gap:var(--space-4);align-items:flex-start;flex-wrap:wrap}
+  h1{margin:0;font-size:24px;letter-spacing:.2px}
+  .sub{color:var(--sub);margin-top:var(--space-1)}
+  .top-actions{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .btn{border:1px solid var(--line);background:var(--color-surface);color:var(--ink);border-radius:10px;padding:var(--space-2) var(--space-3);cursor:pointer;font:inherit}
+  .btn:hover{border-color:var(--color-line-strong);background:var(--color-surface-raised)}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:var(--color-surface)}
+  .btn.primary:hover{background:var(--blue2)}
+  .btn.danger{color:var(--red);border-color:var(--color-negative-line)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .hero-notice{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-3) 0;padding:var(--space-2) var(--space-3);border:1px solid var(--color-positive-line);border-radius:9px;background:var(--color-positive-soft);color:var(--color-positive-strong)}
+  .hero-notice.bad{border-color:var(--color-negative-line);background:var(--color-negative-soft);color:var(--color-negative-2)}
+  .hero-notice[hidden]{display:none}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px;box-shadow:0 0 0 3px var(--color-shadow-blue-14)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .filters{display:flex;gap:var(--space-2);flex-wrap:wrap;margin:var(--space-3) 0}
+  .filters select,.filters input{border:1px solid var(--line);background:var(--color-surface);border-radius:9px;padding:var(--space-2) var(--space-2);font:inherit;color:var(--ink)}
+  .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3);margin:2px 0 var(--space-4)}
+  .kpi{padding:var(--space-3) var(--space-4)}
+  .kpi b{display:block;font-size:26px;line-height:1.1}
+  .kpi span{color:var(--sub);font-size:12px}
+  .tabs{display:flex;gap:var(--space-1);border-bottom:1px solid var(--line);margin-bottom:0;padding:0 var(--space-2)}
+  .tab{border:0;background:none;padding:var(--space-3) var(--space-4);font:inherit;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent}
+  .tab.on{color:var(--blue);border-bottom-color:var(--blue);font-weight:700}
+  .body{padding:var(--space-3) var(--space-4) var(--space-4)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:var(--space-2) var(--space-2);border-bottom:1px solid var(--color-line-soft)}
+  th{color:var(--sub);font-weight:600;font-size:12px;white-space:nowrap;cursor:pointer;user-select:none}
+  th:hover{color:var(--blue)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr:hover td{background:var(--color-surface-raised)}
+  .rate{font-weight:700}
+  .rate.hi{color:var(--green)} .rate.lo{color:var(--red)}
+  .empty{padding:var(--space-9) var(--space-2);text-align:center;color:var(--sub)}
+  .muted{color:var(--sub);font-size:12px}
+  .hint{color:var(--sub);font-size:12px;margin-top:var(--space-1)}
+  .manual-toolbar{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)}
+  .manual-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-3)}
+  .manual-card{border:1px solid var(--line);border-radius:12px;padding:var(--space-3);background:var(--color-surface)}
+  .manual-card h3{margin:0 0 var(--space-2);font-size:15px}
+  .manual-card h4{margin:var(--space-3) 0 var(--space-1);font-size:12px;color:var(--sub)}
+  .manual-card > input{width:100%;border:1px solid var(--line);border-radius:8px;padding:var(--space-2) var(--space-2);font:inherit}
+  .manual-row{display:flex;align-items:center;gap:var(--space-2);margin:var(--space-1) 0}
+  .manual-row label{width:52px;color:var(--sub);font-size:12px;flex:0 0 52px}
+  .manual-row input,.manual-row select{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:var(--space-1) var(--space-2);font:inherit;background:var(--color-surface)}
+  .manual-pick{display:flex;gap:var(--space-1);margin:var(--space-1) 0}
+  .manual-pick input{min-width:0;border:1px solid var(--line);border-radius:8px;padding:var(--space-1) var(--space-2);font:inherit}
+  .manual-pick .pname{flex:0 0 38%}
+  .manual-pick .phero{flex:1}
+  .manual-ban{margin:var(--space-1) 0}
+  .manual-ban input{width:100%;border:1px solid var(--line);border-radius:8px;padding:var(--space-1) var(--space-2);font:inherit}
+  .manual-actions{display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-3)}
+  .manual-match{margin-bottom:var(--space-3);padding:var(--space-3);border:1px solid var(--line);border-radius:12px;background:var(--color-surface-raised)}
+  .manual-match select{width:100%;margin-top:var(--space-1);border:1px solid var(--line);border-radius:8px;padding:var(--space-2) var(--space-2);font:inherit;background:var(--color-surface)}
+  .manual-match-info{margin-top:var(--space-2);color:var(--sub);font-size:12px}
+  .match-teams{display:flex;align-items:center;gap:var(--space-2);font-weight:700;margin:var(--space-2) 0}
+  .match-teams span{flex:1;text-align:center;padding:var(--space-2);border-radius:8px;background:var(--color-surface-sunken)}
+  .match-teams em{font-style:normal;color:var(--sub);font-weight:500}
+  .uploaded-match{margin-bottom:var(--space-3);padding:var(--space-3);border:1px solid var(--line);border-radius:12px;background:var(--color-surface-raised)}
+  .uploaded-match select{width:100%;margin-top:var(--space-1);border:1px solid var(--line);border-radius:8px;padding:var(--space-2) var(--space-2);font:inherit;background:var(--color-surface)}
+  .uploaded-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+  .uploaded-card{border:1px solid var(--line);border-radius:12px;padding:var(--space-3);background:var(--color-surface)}
+  .uploaded-card h3{margin:0 0 var(--space-2);font-size:15px}
+  .uploaded-card h4{margin:var(--space-3) 0 var(--space-1);font-size:12px;color:var(--sub)}
+  .lineup{display:flex;flex-wrap:wrap;gap:var(--space-1);min-height:30px}
+  .hero-chip{border:1px solid var(--color-primary-line);border-radius:999px;padding:var(--space-1) var(--space-2);background:var(--color-primary-wash);color:var(--color-primary-dark);font-size:12px}
+  .hero-chip.empty{color:var(--sub);background:var(--color-surface-raised);border-color:var(--line)}
+  .ban-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-1)}
+  .ban-grid input{min-width:0;width:100%;border:1px solid var(--line);border-radius:8px;padding:var(--space-2) var(--space-2);font:inherit}
+  .uploaded-meta{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-3)}
+  .uploaded-meta .muted{max-width:820px}
+  /* Match the workbench shell and make data-review steps easier to scan. */
+  body{-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1580px;padding:var(--space-5) clamp(var(--space-3),2.3vw,var(--space-8)) var(--space-12)}
+  .top{align-items:center;padding:2px 0 var(--space-2)}
+  h1{font-size:26px;letter-spacing:-.02em}
+  .sub{max-width:760px;line-height:1.7}
+  .panel{border-radius:14px;box-shadow:0 2px 8px var(--color-shadow-ink-045),0 12px 28px var(--color-shadow-ink-035)}
+  .filters{position:sticky;top:0;z-index:4;padding:var(--space-2) var(--space-2);margin:var(--space-3) -2px;background:var(--color-glass-surface-94);backdrop-filter:blur(10px);border:1px solid var(--color-glass-line-85);border-radius:12px}
+  .filters select{min-height:36px;flex:1 1 150px}
+  .cards{gap:var(--space-2)}
+  .kpi{position:relative;overflow:hidden}
+  .kpi:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(var(--blue),var(--gold))}
+  .kpi b{font-variant-numeric:tabular-nums}
+  .tabs{position:sticky;top:56px;z-index:3;overflow:auto;background:var(--color-white-96);backdrop-filter:blur(8px);border-radius:14px 14px 0 0}
+  .tab{white-space:nowrap}
+  .body{min-height:240px}
+  .manual-card{background:linear-gradient(180deg,var(--color-surface),var(--color-surface-raised))}
+  .manual-actions{position:sticky;bottom:0;z-index:2;padding:var(--space-2) 0;background:var(--color-glass-surface-95);backdrop-filter:blur(8px)}
+  @media(max-width:680px){.wrap{padding:var(--space-3) var(--space-3) var(--space-8)}.filters{position:static}.tabs{top:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:var(--space-3)}.kpi b{font-size:22px}.manual-actions{position:static;align-items:flex-start;flex-direction:column}}
+  @media(max-width:1050px){.cards{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:1050px){.manual-grid,.uploaded-grid{grid-template-columns:1fr}}
+  @media(max-width:680px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<link rel="stylesheet" href="/assets/pkc-loading.css">
+</head>
+<body>
+<div class="pkc-loading" id="pkcStartup"><progress aria-label="正在读取英雄胜率"></progress><span role="status">正在读取英雄胜率…</span></div>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>英雄胜率</h1>
+      <div class="sub">「对局数据」上传的英雄与胜负会自动同步到这里；上传局的禁用需要手工补充，原有手动录入继续保留。</div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnCsv">导出 CSV</button>
+      <button class="btn" id="btnPng">导出 PNG</button>
+    </div>
+  </div>
+
+  <div class="pkc-language-toolbar"><button class="pkc-language-button" type="button" data-pkc-language-toggle aria-label="Switch to English">EN</button></div><h2 class="sr-only">英雄数据筛选与录入</h2>
+  <div class="hero-notice" id="heroNotice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+  <div class="filters">
+    <select id="fStage" aria-label="按阶段筛选"></select>
+    <select id="fGroup" aria-label="按组别筛选"></select>
+    <select id="fTeam" aria-label="按队伍筛选"></select>
+    <select id="fMin" aria-label="按最少出场次数筛选">
+      <option value="0" selected>全部英雄</option>
+      <option value="1">出场 ≥1</option>
+      <option value="3">出场 ≥3</option>
+    </select>
+    <button class="btn" id="btnRefresh">刷新</button>
+  </div>
+
+  <div class="cards">
+    <div class="panel kpi"><b id="kSeries">0</b><span>已汇总系列赛</span></div>
+    <div class="panel kpi"><b id="kGames">0</b><span>有赛果局数 · BP 样本 <strong id="kBpGames">0</strong></span></div>
+    <div class="panel kpi"><b id="kPicks">0</b><span>英雄出场</span></div>
+    <div class="panel kpi"><b id="kHeroes">0</b><span>出场英雄</span></div>
+  </div>
+
+  <section class="panel">
+    <div class="tabs">
+      <button class="tab on" data-tab="heroes" aria-pressed="true">英雄榜</button>
+      <button class="tab" data-tab="teams">队伍英雄池</button>
+      <button class="tab" data-tab="heroRank">英雄排行榜</button>
+      <button class="tab" data-tab="manual">手动录入</button>
+      <button class="tab" data-tab="uploaded">赛事禁用</button>
+    </div>
+    <div class="body">
+      <div id="viewHeroes" role="status" aria-live="polite" aria-busy="true">
+        <div class="empty">正在读取英雄数据…</div>
+      </div>
+      <div id="viewTeams" hidden></div>
+      <div id="viewHeroRank" hidden></div>
+      <div id="viewManual" hidden>
+        <div class="manual-toolbar">
+          <div class="muted">需要完全手录时使用：选择系统生成的小组赛场次，填写双方禁用、五个选择英雄和胜方。</div>
+          <button class="btn danger" id="mClear">清空手动录入与禁用</button>
+        </div>
+        <div class="manual-match">
+          <label for="mMatch"><b>小组赛场次</b></label>
+          <select id="mMatch" aria-label="选择小组赛场次"></select>
+          <div class="manual-match-info" id="mMatchEmpty">请先在「淘汰赛赛程」的分组区域填好 A / B / C / D 组的队伍。</div>
+        </div>
+        <div id="mManualFields" hidden>
+          <div class="manual-grid">
+          <div class="manual-card">
+            <h3>赛程 / 局</h3>
+            <div class="match-teams"><span id="mTeamLeftName">左队</span><em>VS</em><span id="mTeamRightName">右队</span></div>
+            <div class="manual-match-info" id="mMatchInfo">小组赛</div>
+            <div class="manual-row"><label for="mGameNo">第几局</label><input id="mGameNo" type="number" min="1" max="7" value="1"></div>
+            <div class="manual-row"><label for="mWinner">胜方</label><select id="mWinner"><option value="left">左队胜</option><option value="right">右队胜</option></select></div>
+          </div>
+          <div class="manual-card">
+            <h3 id="mTeamLeftNameCard">左队</h3>
+            <h4>禁用（可空）</h4>
+            <div id="mBansLeft"></div>
+            <h4>选择（五个英雄）</h4>
+            <div id="mPicksLeft"></div>
+          </div>
+          <div class="manual-card">
+            <h3 id="mTeamRightNameCard">右队</h3>
+            <h4>禁用（可空）</h4>
+            <div id="mBansRight"></div>
+            <h4>选择（五个英雄）</h4>
+            <div id="mPicksRight"></div>
+          </div>
+          </div>
+          <div class="manual-actions">
+            <button class="btn primary" id="mSave">保存这一局</button>
+            <span class="muted">保存后会自动把「第几局」+1，方便连续录同一场系列赛。</span>
+          </div>
+        </div>
+        <datalist id="heroNamesManual"></datalist>
+      </div>
+      <div id="viewUploaded" hidden>
+        <div class="uploaded-meta">
+          <div class="muted">这里只手工填写上传局的禁用。双方选择和胜方由「对局数据」自动带入，修改对局数据后刷新即可重算。</div>
+          <button class="btn" id="uRefresh">刷新上传数据</button>
+        </div>
+        <div class="uploaded-match">
+          <label for="uGame"><b>已上传的淘汰赛对局</b></label>
+          <select id="uGame" aria-label="选择已上传的淘汰赛对局"></select>
+          <div class="manual-match-info" id="uSource">还没有可填写禁用数据的上传局。</div>
+        </div>
+        <div id="uFields" hidden>
+          <div class="match-teams"><span id="uTeamLeftName">蓝方</span><em>VS</em><span id="uTeamRightName">红方</span></div>
+          <div class="uploaded-grid">
+            <div class="uploaded-card">
+              <h3 id="uTeamLeftCard">蓝方</h3>
+              <h4>本局选择（自动同步）</h4>
+              <div class="lineup" id="uLineupLeft"></div>
+              <h4>禁用（手动填写）</h4>
+              <div class="ban-grid" id="uBansLeft"></div>
+            </div>
+            <div class="uploaded-card">
+              <h3 id="uTeamRightCard">红方</h3>
+              <h4>本局选择（自动同步）</h4>
+              <div class="lineup" id="uLineupRight"></div>
+              <h4>禁用（手动填写）</h4>
+              <div class="ban-grid" id="uBansRight"></div>
+            </div>
+          </div>
+          <div class="manual-actions">
+            <button class="btn primary" id="uSave">保存禁用</button>
+            <span class="muted" id="uSaveHint">每方最多 5 个；未填写的留空即可。</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="/assets/pkc-herostats-manual.js"></script>
+</body>
+</html>

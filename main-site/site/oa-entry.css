@@ -1,0 +1,7 @@
+.pkc-oa-entry{display:inline-flex;align-items:center;justify-content:center;min-block-size:44px;padding:8px 12px;background:#205c4b;color:#fff!important;border:1px solid #205c4b;border-radius:8px;white-space:nowrap;font-weight:750;font-size:13px;text-decoration:none!important}
+.pkc-oa-entry:hover,.pkc-registration-hero:hover{filter:brightness(.92)}
+.pkc-oa-entry:focus-visible,.pkc-registration-hero:focus-visible{outline:3px solid #58aa8a;outline-offset:3px}
+.hero-actions{flex-wrap:wrap}.pkc-registration-hero{min-block-size:44px;background:#205c4b!important;border-color:#205c4b!important;color:white!important}
+@media(max-width:640px){.pkc-oa-entry{font-size:11px;padding:6px 8px;min-block-size:36px}.hero-actions{gap:8px}}
+@media(pointer:coarse){.pkc-oa-entry{min-block-size:44px}}
+@media(forced-colors:active){.pkc-oa-entry,.pkc-registration-hero{border:1px solid ButtonText}}

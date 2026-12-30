@@ -1,0 +1,19 @@
+.wk-music { position: relative; z-index: 12; }
+.wk-music summary { cursor: pointer; white-space: nowrap; }
+.wk-music-controls {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  display: grid;
+  gap: 8px;
+  width: min(310px, calc(100vw - 32px));
+  max-height: min(75vh, 640px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line, #64748b);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: var(--ink, #172337);
+  box-shadow: 0 8px 24px #10203530;
+}
+.wk-music-controls :is(audio, select, input[type="file"], input[type="range"]) { width: 100%; min-width: 0; }
+.wk-music-scene { min-width: 0; margin: 0; display: grid; gap: 5px; }

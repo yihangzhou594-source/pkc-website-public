@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import {createDatabase,match,fixtureConfirmedRpc as rpc} from './database.mjs'
+import {setup,rehearse,users} from './operations.mjs'
+import {prepare,manage} from './schedule.mjs'
+import {publicCrew} from './crew.mjs'
+const db=await createDatabase()
+await setup(db);await prepare(db);await rehearse(db)
+const uid=i=>users[i-1].id
+const run=(i,a,p={})=>manage(db,uid(i),a,p)
+const list=()=>run(1,'list')
+const current=async()=> (await list())[0]
+const permit=async(i,on)=>run(1,'permission',{target:uid(i),on,epoch:(await current()).epoch})
+const crew=(i=15)=>({ref:uid(i),production:[],commentary:[]})
+const staff=(m,c)=>run(1,'staff',{id:m.id,version:m.version,rev:m.rev,epoch:m.epoch,crew:c})
+const act=async(i,a,data)=>rpc(db,uid(i),'ops:'+a,{match,version:(await current()).rev,data})
+for(const i of [2,3,15,17,19])await assert.rejects(run(i,'permission',{target:uid(i),on:true,epoch:1}))
+for(const i of [1,2,3,19])await assert.rejects(permit(i,true))
+const m=(await list())[1]
+const draft={id:m.id,epoch:m.epoch,version:0,snapshot:m.snapshot,at:'2027-03-10T20:00',mode:'线上',place:'房',reason:'排期'}
+await assert.rejects(run(1,'save',draft))
+await assert.rejects(run(1,'save',{...draft,crew:crew(17)}))
+await run(1,'save',{...draft,crew:crew()})
+await assert.rejects(run(15,'publish',{id:m.id,epoch:m.epoch,version:1}))
+await permit(17,true)
+assert.equal((await run(17,'list')).length,3)
+await assert.rejects(run(1,'publish',{id:m.id,epoch:m.epoch,version:1}))
+await assert.rejects(staff(await current(),{...crew(),production:[uid(16)],commentary:[uid(16)]}))
+await assert.rejects(staff(await current(),{...crew(),production:[uid(19)]}))
+const mm=(await list())[2]
+const params={...draft,id:mm.id,snapshot:mm.snapshot,epoch:mm.epoch,crew:crew(17)}
+await assert.rejects(run(17,'save',params))
+await run(15,'save',params)
+const race=await Promise.allSettled([
+ run(1,'permission',{target:uid(17),on:false,epoch:mm.epoch}),
+ run(1,'publish',{id:mm.id,epoch:mm.epoch,version:1})
+])
+assert.equal(race[0].status,'fulfilled')
+assert.equal(race[1].status,'rejected')
+assert.equal((await list())[2].scheduled_at,null)
+await permit(17,true)
+const latest=(await list())[2]
+await run(15,'save',{...params,epoch:latest.epoch,version:latest.version})
+await run(1,'publish',{id:mm.id,epoch:latest.epoch,version:latest.version+1})
+const published=(await list())[2]
+await staff(published,{...crew(),production:[uid(18)]})
+assert.deepEqual((await publicCrew(db))[mm.id].production,['海星'])
+assert.equal(+new Date((await list())[2].scheduled_at),+new Date(published.scheduled_at))
+await staff((await list())[2],crew())
+assert.deepEqual((await publicCrew(db))[mm.id].production,[])
+await db.query("update tournament_matches set status='completed' where id=$1",[mm.id])
+await assert.rejects(staff((await list())[2],crew(17)))
+await act(3,'sign',{side:'A'});await act(4,'sign',{side:'B'})
+await act(15,'brief',{value:'12345678',kind:'无巅峰',room:'线上房间已核对',basis:'无'})
+await act(15,'checkin',{})
+await assert.rejects(act(1,'assign',{value:'替代'}))
+const old=await current()
+await db.exec("alter table pkc_documents_private.crew_changes add constraint fail_duty check (mid<>'"+match+"' or version=0)")
+await assert.rejects(staff(old,crew(17)))
+assert.equal((await current()).rev,old.rev)
+assert.equal((await rpc(db,uid(1),'ops:view',{match})).phase,'局间')
+await db.exec('alter table pkc_documents_private.crew_changes drop constraint fail_duty')
+await staff(old,{...crew(17),commentary:[uid(16),uid(18)]})
+await assert.rejects(staff(old,crew()))
+const after=await rpc(db,uid(1),'ops:view',{match})
+assert.equal(after.phase,'准备')
+assert.equal(after.history.filter(e=>e[3]==='sign').length,2)
+await assert.rejects(act(17,'start',{}))
+await assert.rejects(act(15,'arrive',{side:'B'}))
+const visible=JSON.stringify(await publicCrew(db))
+assert(!visible.includes('10000000-')&&visible.includes('commentary'))
+await act(3,'sign',{side:'A'});await act(4,'sign',{side:'B'})
+await act(17,'brief',{value:'12345678',kind:'无巅峰',room:'线上房间已核对',basis:'无'})
+await act(17,'checkin',{});await act(17,'start',{})
+await assert.rejects(staff(await current(),crew()))
+await permit(17,false)
+await assert.rejects(run(17,'list'))
+await assert.rejects(act(17,'pause',{side:'A',kind:'网络'}))
+await permit(17,true)
+assert.equal((await publicCrew(db))[match].ref,null)
+await assert.rejects(act(17,'pause',{side:'A',kind:'网络'}))
+await db.close()
+console.log('PASS chair grants, role isolation, duplicate staff, signed reassignment, restart gate, revocation')

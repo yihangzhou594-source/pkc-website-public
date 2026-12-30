@@ -1,0 +1,13 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/.wrangler/
+**/.temp/
+**/node_modules/
+**/*.sqlite*
+**/*.db
+**/*.pem
+**/*.key
+**/screenshots*/
+/live/数据/
+/main-site/site/season2027/card-engine/

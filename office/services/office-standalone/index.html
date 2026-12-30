@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>赛事工作台 · 薄扶林王者杯</title><link rel="stylesheet" href="/documents.css"><link rel="stylesheet" href="/office-login.css">
+<script defer src="/office-config.js"></script><script defer src="/vendor/supabase-2.119.2.js"></script><script defer src="/office-client.js"></script><script defer src="/office-login.js"></script></head>
+<body><header><a href="https://legacy.pkc.example.invalid/"><img src="/hoks-logo-transparent.png" alt="">薄扶林王者杯</a><a href="https://legacy.pkc.example.invalid/schedule">主站赛程</a></header>
+<main class="office-login"><section class="login-card" aria-labelledby="login-title"><p class="login-kicker">POKFULAM KING'S CUP · 2027 SPRING</p><h1 id="login-title">赛事工作台</h1><p class="login-lead">办理比赛文书、赛前确认和组委会工作。请选择组委会已邀请并授权的独立工作台账号。</p>
+<p id="availability" role="status">核对工作台服务状态…</p>
+<form id="login" method="post" action="/login" aria-labelledby="login-title" hidden>
+<label for="email">工作台邮箱</label><input id="email" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required>
+<label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" enterkeyhint="go" required>
+<button type="button" id="toggle" class="secondary" aria-controls="password" aria-pressed="false">显示密码</button>
+<button type="submit" id="signin">登录工作台</button></form>
+<div id="account" hidden><h2 id="account-name">我的身份</h2><p id="account-status"></p><a class="login-action" id="enter" href="/documents.html" hidden>进入文书办理</a><button type="button" id="signout" class="secondary">退出登录</button></div>
+<p class="login-note">本工作台与主站账号及直播工作台的数据库分开。未获授权或忘记密码，请联系组委会；请勿在此提交学生证照片或个人证件资料。</p></section></main></body></html>

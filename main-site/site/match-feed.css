@@ -1,0 +1,14 @@
+/* Hallmark: PKC match data archive, existing navy palette. */
+/* Critique: keep player statistics legible without hiding fields on narrow screens. */
+:root { --pkc-feed-ink: #18324b; --pkc-feed-line: #ccd7e3; --pkc-feed-paper: #fff; }
+.pkc-live-data { margin-block: 2rem; min-width: 0; color: var(--pkc-feed-ink); }
+.pkc-live-data details { border-block-start: 1px solid var(--pkc-feed-line); padding: .65rem 0; }
+.pkc-live-data details details { margin-inline-start: .65rem; }
+.pkc-live-data summary { padding: .55rem; cursor: pointer; font-weight: 650; }
+.pkc-stats-table { overflow-x: auto; margin-block: .8rem; }
+.pkc-stats-table table { border-collapse: collapse; width: 100%; background: var(--pkc-feed-paper); }
+.pkc-stats-table :is(th,td) { padding: .45rem; text-align: start; white-space: nowrap; border-block-end: 1px solid var(--pkc-feed-line); }
+.pkc-stats-table caption { text-align: start; font-weight: 700; }
+.pkc-live-data figure { margin: 1rem 0; }
+.pkc-live-data img { display: block; max-width: 100%; height: auto; }
+.pkc-live-data :focus-visible { outline: 2px solid var(--pkc-feed-ink); outline-offset: 2px; }

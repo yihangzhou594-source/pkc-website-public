@@ -1,0 +1,27 @@
+:root { --bp-pick-fade: 170ms; --bp-lock-enter: 450ms; --bp-lock-exit: 320ms; }
+.b2-hrow { position: relative; }
+.bp-lock-art {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  pointer-events: none;
+}
+.b2-hrow:has(.bp-lock-art) .b2-h.empty :is(.b2-h-name,.b2-h-real) {
+  color: var(--bp-lock-label, #fff);
+  text-shadow: 0 1px 3px var(--bp-lock-shadow, #111);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b2-h-body.is-preselect > img,
+  .b2-bh-ban.is-preselect > img { animation: bp-preview-fade var(--bp-pick-fade) ease-out both; }
+  .bp-lock-art { animation: bp-lock-blue var(--bp-lock-enter) ease-out both; }
+  .right > .bp-lock-art { animation-name: bp-lock-red; }
+  .b2-hrow > .bp-lock-art.is-leaving { animation: bp-lock-fade-out var(--bp-lock-exit) ease-in-out both; }
+}
+@keyframes bp-preview-fade { from { opacity: 0; } }
+@keyframes bp-lock-blue { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes bp-lock-red { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes bp-lock-fade-out { to { opacity: 0; } }

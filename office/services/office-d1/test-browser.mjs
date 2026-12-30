@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';import http from 'node:http';import fs from 'node:fs/promises';import {pathToFileURL,fileURLToPath} from 'node:url';import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require((process.env.PKC_PW_ROOT||'C:/Users/12113/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules')+'/playwright'));}
+const home=fileURLToPath(new URL('.',import.meta.url));const {default:worker}=await import(pathToFileURL(home+'/worker.mjs'));const {createTestDb}=await import(pathToFileURL(home+'/test-db.mjs'));const DB=await createTestDb();
+const env={DB,OA_BOOTSTRAP_SECRET:'a'.repeat(64),OA_FORMAL_ENABLED:'0',ASSETS:{async fetch(req){const p=new URL(req.url).pathname;const file=home+'/public'+(p==='/'?'/index.html':p);try{return new Response(await fs.readFile(file),{headers:{'Content-Type':p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':'text/html;charset=utf-8'}})}catch{return new Response('not found',{status:404})}}}};
+const server=http.createServer(async(req,res)=>{const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks);try{const r=await worker.fetch(new Request(env.OA_PUBLIC_ORIGIN+req.url,{method:req.method,headers:req.headers,...(req.method==='GET'||req.method==='HEAD'?{}:{body})}),env);res.statusCode=r.status;for(const [k,v] of r.headers)res.setHeader(k,v);res.end(Buffer.from(await r.arrayBuffer()))}catch(e){console.error(e);res.statusCode=500;res.end('test server fail')}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));env.OA_PUBLIC_ORIGIN='http://127.0.0.1:'+server.address().port;const browser=await chromium.launch({channel:'msedge',headless:true});
+const chair=await browser.newContext({viewport:{width:1280,height:860}});const page=await chair.newPage();
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+async function post(ctx,p,body){const r=await ctx.request.post(env.OA_PUBLIC_ORIGIN+p,{data:body,headers:{Origin:env.OA_PUBLIC_ORIGIN,Cookie:(await ctx.cookies()).map(c=>c.name+'='+c.value).join('; ')}});assert.ok(r.ok(),p+' '+r.status()+' '+await r.text());return r.json();}
+async function get(ctx,p){const r=await ctx.request.get(env.OA_PUBLIC_ORIGIN+p,{headers:{Cookie:(await ctx.cookies()).map(c=>c.name+'='+c.value).join('; ')}});assert.ok(r.ok(),p+' '+r.status()+' '+await r.text());return r.json();}
+const openSidebar=async p=>{const t=p.locator('#navToggle');await t.waitFor({state:'visible'});if(await t.getAttribute('aria-expanded')==='false')await t.click()};
+const clickNav=async(p,label)=>{await openSidebar(p);await p.getByRole('navigation',{name:'工作台导航'}).getByRole('button',{name:label,exact:true}).click()};
+async function login(ctx,key,heading){const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(env.OA_PUBLIC_ORIGIN);await p.getByLabel('登录密钥',{exact:false}).fill(key);await p.getByRole('button',{name:'登录',exact:true}).click();await p.getByRole('heading',{name:heading,exact:true}).waitFor();return p;}
+try{
+ await page.goto(env.OA_PUBLIC_ORIGIN);
+ await page.getByText('仅限初始部署：主席初始化',{exact:true}).click();
+ await page.getByLabel('工作台昵称',{exact:false}).fill('主席测试');
+ await page.getByLabel('主席初始化密钥',{exact:false}).fill('a'.repeat(64));await page.getByRole('button',{name:'初始化主席账号'}).click();
+ await page.getByRole('heading',{name:'请保存主席登录密钥'}).waitFor();const chairKey=await page.locator('code').textContent();assert.match(chairKey,/^[a-f0-9]{64}$/);
+ await page.getByText('我已保存，知道离开后不能再次查看。',{exact:false}).click();
+ await page.getByRole('button',{name:'已保存，继续'}).click();await page.getByRole('heading',{name:'主席工作台'}).waitFor();assert.equal(await page.getByText(chairKey,{exact:true}).count(),0);
+ await clickNav(page,'账号与队伍');
+ let rejectTeam=true;
+ await page.route('**/api/team',async route=>{await new Promise(r=>setTimeout(r,650));if(rejectTeam){rejectTeam=false;return route.fulfill({status:503,json:{}})}return route.continue()});
+ await page.getByLabel('队伍名称').fill('甲队');await page.getByRole('button',{name:'新增队伍',exact:true}).click();
+ await page.locator('#status[data-feedback=pending]').waitFor();
+ await page.locator('#status[role=alert]').waitFor();assert.equal(await page.locator('#status').getAttribute('aria-live'),'assertive');
+ for(const width of [390,1280]){await page.setViewportSize({width,height:860});assert(await page.locator('#status').isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ await page.waitForTimeout(2500);assert(await page.locator('#status[role=alert]').isVisible());
+ assert.equal(await page.getByLabel('队伍名称').inputValue(),'甲队');
+ await page.getByRole('button',{name:'新增队伍',exact:true}).click();await page.locator('#status[data-feedback=success]').filter({hasText:'队伍已登记。'}).waitFor();
+ await page.unroute('**/api/team');await page.getByLabel('队伍名称').fill('乙队');await page.getByRole('button',{name:'新增队伍',exact:true}).click();await page.getByText('队伍已登记。').waitFor();let dash=await get(chair,'/api/dashboard');const a=dash.teams.find(x=>x.name==='甲队'),b=dash.teams.find(x=>x.name==='乙队');assert(a&&b);
+ const users={};
+ for(const [name,role,team] of [['裁判甲','admin',null],['复核乙','admin',null],['甲队长','captain',a.id],['乙队长','captain',b.id],['甲队员','member',a.id]]){
+   const inv=await post(chair,'/api/invite',{alias:name,role,team_id:team});const ctx=await browser.newContext({viewport:{width:390,height:844}});const r=await post(ctx,'/api/auth/redeem',{token:inv.token});await ctx.clearCookies();users[name]={ctx,...r};
+ }
+ await page.reload();await page.getByRole('heading',{name:'主席工作台'}).waitFor();await clickNav(page,'赛程管理');await page.getByRole('button',{name:'新增场次'}).click();await page.getByLabel('场次编号').fill('R1-M1');await page.getByLabel('赛事阶段').fill('瑞士轮');await page.getByLabel('对阵队伍 A').selectOption(a.id);await page.getByLabel('对阵队伍 B').selectOption(b.id);await page.getByLabel('开赛日期与时间（香港时间）').fill('2030-01-01T20:00');await page.getByLabel('裁判（必填）').selectOption(users['裁判甲'].user.id);await page.getByRole('button',{name:'保存排期'}).click();await page.getByText('排期已保存。').waitFor();assert.equal(await page.getByRole('button',{name:'发布赛程'}).count(),0);
+ const ref=users['裁判甲'];const rp=await login(ref.ctx,ref.loginKey,'管理员工作台');await clickNav(rp,'文书中心');await rp.getByRole('button',{name:'新建文书'}).click();await rp.getByLabel('文书类型').selectOption('violation');await rp.getByLabel('关联比赛').selectOption({label:(await rp.getByLabel('关联比赛').locator('option').allTextContents())[1]});await rp.getByLabel('关联队伍').selectOption(a.id);await rp.getByLabel('标题').fill('测试违规记录');await rp.getByLabel('摘要与请求事项').fill('内部测试记录');await rp.getByRole('button',{name:'保存草稿'}).click();await rp.getByText('草稿已保存，尚未正式流转。').waitFor();await rp.getByRole('button',{name:'查看文书'}).click();await rp.getByRole('heading',{name:'测试违规记录'}).waitFor();assert.equal(await rp.getByRole('button',{name:'提交文书'}).count(),0);assert(await rp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ env.OA_FORMAL_ENABLED='1';await DB.prepare('UPDATE release_control SET internal_enabled=1 WHERE singleton=1').run();
+ await page.reload();await page.getByRole('heading',{name:'主席工作台'}).waitFor();await clickNav(page,'赛程管理');
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'发布赛程',exact:true}).click();await page.getByText('赛程已发布。',{exact:true}).waitFor();
+ await rp.reload();await clickNav(rp,'文书中心');await rp.getByRole('button',{name:'查看文书'}).click();await rp.getByRole('heading',{name:'测试违规记录'}).waitFor();
+ assert.equal(await rp.getByRole('button',{name:'提交文书'}).count(),0);
+ await clickNav(rp,'文书中心');await rp.getByRole('button',{name:'新建文书'}).click();await rp.getByLabel('文书类型').selectOption('violation');
+ await rp.getByLabel('关联比赛').selectOption({index:1});await rp.getByLabel('关联队伍').selectOption(a.id);await rp.getByLabel('标题').fill('已发布场次记录');
+ await rp.getByLabel('摘要与请求事项').fill('已核对新版本');await rp.getByRole('button',{name:'保存草稿'}).click();await rp.getByText('草稿已保存，尚未正式流转。').waitFor();
+ const openReview=p=>p.getByRole('listitem').filter({hasText:'已发布场次记录'}).getByRole('button',{name:'查看文书'}).click();
+ await rp.reload();await rp.getByRole('heading',{name:'管理员工作台'}).waitFor();await clickNav(rp,'文书中心');await openReview(rp);await rp.getByRole('button',{name:'提交文书'}).click();const confirmations=[];rp.on('request',r=>{if(r.url().endsWith('/api/document/act'))confirmations.push(r.postDataJSON().confirmed)});assert(!await rp.getByRole('checkbox').isChecked());await rp.getByRole('button',{name:'提交文书',exact:true}).press('Enter');assert.deepEqual(confirmations,[]);await rp.getByText('我已核对文书内容，并确认以本人账号执行此操作。',{exact:true}).click();await rp.getByRole('button',{name:'提交文书',exact:true}).click();await rp.getByText('操作已记录。').waitFor();assert.deepEqual(confirmations,[true]);
+ await page.reload();await page.getByRole('heading',{name:'主席工作台'}).waitFor();await clickNav(page,'文书中心');await openReview(page);await page.getByRole('button',{name:'指定独立复核员'}).click();await page.getByRole('combobox',{name:'独立复核员',exact:false}).selectOption(users['复核乙'].user.id);await page.getByText('我已核对文书内容，并确认以本人账号执行此操作。',{exact:true}).click();await page.getByRole('button',{name:'指定独立复核员',exact:true}).click();await page.getByText('操作已记录。').waitFor();
+ const review=users['复核乙'];const vp=await login(review.ctx,review.loginKey,'管理员工作台');await clickNav(vp,'文书中心');await vp.getByRole('button',{name:'查看文书'}).click();await vp.getByRole('button',{name:'复核通过'}).click();await vp.getByText('我已核对文书内容，并确认以本人账号执行此操作。',{exact:true}).click();await vp.getByRole('button',{name:'复核通过',exact:true}).click();await vp.getByText('操作已记录。').waitFor();
+ await page.reload();await page.getByRole('heading',{name:'主席工作台'}).waitFor();await clickNav(page,'文书中心');await openReview(page);for(const action of ['主席批准','发送文书']){await page.getByRole('button',{name:action,exact:true}).click();await page.getByText('我已核对文书内容，并确认以本人账号执行此操作。',{exact:true}).click();await page.getByRole('button',{name:action,exact:true}).click();await page.getByText('操作已记录。').waitFor();}
+ const cap=users['甲队长'];const cp=await login(cap.ctx,cap.loginKey,'队长工作台');await clickNav(cp,'文书中心');await cp.getByRole('button',{name:'查看文书'}).click();await cp.getByRole('button',{name:'确认知悉'}).click();await cp.getByText('本人已阅读该文书并确认知悉。此确认不等于赞同或正式送达。',{exact:true}).click();await cp.getByRole('button',{name:'确认知悉',exact:true}).click();await cp.getByText('操作已记录。').waitFor();
+ const oth=users['乙队长'];const op=await login(oth.ctx,oth.loginKey,'队长工作台');await clickNav(op,'文书中心');assert.equal(await op.getByRole('button',{name:'查看文书'}).count(),0);
+ const mem=users['甲队员'];const mp=await login(mem.ctx,mem.loginKey,'队员工作台');await clickNav(mp,'文书中心');assert.equal(await mp.getByRole('button',{name:'新建文书'}).count(),0);assert.equal(errors.length,0,errors.join('\n'));console.log('ACTUAL WORKER + EDGE END-TO-END PASSED');
+}finally{await browser.close();server.close();}

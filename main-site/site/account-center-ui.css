@@ -1,0 +1,116 @@
+/* Account centre: compact tournament account dashboard, independent from other pages. */
+.login-page { width:min(100%, 1080px); max-width:1080px; margin-inline:auto; padding-block:clamp(24px,4vw,48px) 48px; }
+.login-page > .page-mast { background:transparent; color:#172338; padding:0; margin:0 0 20px; min-height:0; height:auto; border:0; box-shadow:none; overflow:visible; }
+.login-page > .page-mast::before,.login-page > .page-mast::after,.login-page > .page-mast > i,.login-page > .page-mast > span { display:none; }
+.login-page > .page-mast h1 { color:#172338; font-family:inherit; font-size:clamp(1.5rem,1.15rem + 1.3vw,2rem); line-height:1.3; letter-spacing:0; margin:0 0 6px; }
+.login-page > .page-mast p { color:#526174; font-size:.9375rem; line-height:1.6; margin:0; }
+.login-page .account-center { max-width:none; margin:0; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:16px; align-items:start; }
+.login-page .account-bar { grid-column:1/-1; margin:0; background:#fff; border:1px solid #d3dce4; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; min-height:76px; gap:12px; }
+.pkc-account-identity { display:flex; gap:12px; align-items:center; min-width:0; text-align:start; color:#172338; }
+.pkc-account-identity > span:last-child { display:grid; min-width:0; gap:2px; }
+.pkc-account-identity b { font-size:1.05rem; overflow-wrap:anywhere; line-height:1.35; }
+.pkc-account-identity small { color:#526174; font-size:.8125rem; line-height:1.3; font-weight:400; }
+.pkc-account-avatar { flex:0 0 44px; aspect-ratio:1; display:grid; place-items:center; border:1px solid #c7d6d0; background:#e9f1ee; color:#285447; border-radius:4px; font-family:inherit; font-size:1.15rem; font-weight:700; }
+.login-page .account-bar button { padding:12px 14px; min-height:48px; color:#a02738; font:inherit; font-weight:650; white-space:nowrap; border:1px solid #d3dce4; background:#fff; }
+.login-page .spring-account { display:flex; flex-direction:column; gap:12px; margin:0; min-width:0; }
+.login-page .spring-account > article { min-height:0; border:1px solid #d3dce4; border-top:1px solid #d3dce4; border-inline-start:1px solid #d3dce4; background:#fff; box-shadow:none; padding:20px; display:block; }
+.login-page .spring-account > article > small { display:none; }
+.login-page .spring-account > article h3,.login-page .pkc-account-security h2 { font-family:inherit; font-size:1.05rem; font-weight:700; color:#172338; line-height:1.35; margin:0 0 12px; }
+.login-page .spring-account .spring-account-status { color:#285447; font-size:.9375rem; font-weight:700; line-height:1.5; margin:0 0 6px; overflow-wrap:anywhere; }
+.login-page .account-muted,.login-page .privacy-note { font-size:.875rem; color:#526174; line-height:1.55; margin:4px 0 12px; overflow-wrap:anywhere; }
+.login-page .spring-account-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.login-page .spring-account-actions .button,.login-page .pkc-profile-toggle { padding:10px 12px; min-height:48px; font-size:.875rem; line-height:1.35; font-weight:650; text-align:center; justify-content:center; border:1px solid #cbd6df; box-sizing:border-box; flex:0 1 auto; white-space:normal; }
+.login-page .spring-account-actions .button.primary { background:#285447; color:white; border-color:#285447; }
+.login-page .spring-account .account-prediction-link,.login-page .spring-account article:last-child a { display:inline-flex; align-items:center; min-height:44px; color:#285447; font-weight:650; font-size:.875rem; }
+.login-page .pkc-account-security { min-width:0; border:1px solid #d3dce4; background:#fff; padding:20px; display:flex; flex-direction:column; gap:12px; }
+.login-page .pkc-account-security h2 { margin:0; padding-bottom:12px; border-bottom:1px solid #e0e6eb; }
+.login-page .pkc-google-card { display:block; min-width:0; background:transparent; }
+.pkc-google-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin:2px 0 12px; }
+.pkc-google-heading h3,.login-page .pkc-profile-edit h3 { font-family:inherit; font-size:.98rem; font-weight:700; line-height:1.45; margin:0; color:#172338; }
+.pkc-link-state { font-size:.8125rem; font-weight:650; color:#526174; padding:4px 8px; background:#f0f3f6; border-radius:4px; }
+.pkc-link-state.is-linked { color:#285447; background:#e7f0ec; }
+.login-page .pkc-google-form,.login-page .pkc-profile-edit form { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; margin:0; }
+.login-page .pkc-google-form label,.login-page .pkc-profile-edit label,.login-page .account-login-card label { display:grid; gap:6px; font-size:.875rem; color:#172338; font-weight:650; min-width:0; }
+.login-page .pkc-google-form input,.login-page .pkc-profile-edit input,.login-page .account-login-card input { min-height:48px; width:100%; min-width:0; box-sizing:border-box; font:inherit; font-size:max(1rem,1em); border:1px solid #8797a7; padding:10px 12px; background:#fff; }
+.login-page .pkc-google-form button,.login-page .pkc-profile-edit button,.login-page .account-login-card form button { width:100%; min-height:48px; font-size:.9375rem; line-height:1.3; margin:0; white-space:normal; }
+.login-page .pkc-google-button { background:#fff; color:#172338; border:1px solid #8595a5; font-weight:650; }
+.login-page .pkc-google-button:hover { background:#eef4f1; border-color:#285447; color:#285447; }
+.login-page .pkc-link-feedback { color:#8e2936; font-size:.875rem; overflow-wrap:anywhere; line-height:1.5; margin:8px 0 0; }
+.login-page .pkc-link-feedback:empty { display:none; }
+.login-page .pkc-profile-toggle { width:100%; background:#fff; color:#172338; }
+.login-page .pkc-profile-edit { padding:14px 0 0; margin:0; border:0; border-top:1px solid #e0e6eb; background:transparent; min-width:0; }
+.login-page .pkc-profile-edit h3 { margin-bottom:12px; }
+.login-page .login-layout { width:min(100%, 500px); max-width:500px; border:1px solid #d3dce4; background:#fff; padding:20px; margin:0 auto; box-sizing:border-box; }
+.login-page .account-login-card { max-width:none; border:0; padding:0; margin:0; box-shadow:none; min-width:0; }
+.login-page .account-login-card form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.login-page .account-login-card .auth-tabs { margin:8px 0 14px; display:flex; flex-wrap:wrap; gap:6px; }
+.login-page .account-login-card .auth-tabs button { flex:1; min-height:48px; font-size:.875rem; }
+.login-page .account-login-card .step-kicker { display:none; }
+.login-page .account-login-card h3 { font-family:inherit; font-size:1.1rem; line-height:1.4; margin:8px 0; }
+.login-page :is(a,button,input):focus-visible { outline:3px solid #285447; outline-offset:2px; }
+@media (max-width:800px) { .login-page { padding-block:24px 36px; } .login-page .account-center { grid-template-columns:minmax(0,1fr); gap:12px; } .login-page .account-bar { padding:12px; } .login-page .spring-account > article,.login-page .pkc-account-security { padding:16px; } .login-page .spring-account-actions .button { flex:1 1 0; } .login-page .spring-account-actions .button.primary { flex-basis:100%; } .login-page .login-layout{padding:16px} }
+/* Explicitly reset the legacy dark identity card for every signed-out mode. */
+.login-page:not(.is-signed-in) > .page-mast { width:min(100%,500px); margin-inline:auto; }
+.login-page .login-layout > .identity-card.account-login-card { background:#fff; color:#172338; background-image:none; }
+.login-page .account-login-card h3 { color:#172338; }
+.login-page .account-login-card .privacy-note { color:#526174; line-height:1.6; margin:10px 0 16px; }
+.login-page .account-login-card .auth-tabs { gap:0; border-bottom:1px solid #d3dce4; margin:18px 0 16px; }
+.login-page .account-login-card .auth-tabs button { background:#fff; color:#526174; border:0; border-bottom:3px solid transparent; font-weight:650; padding:10px 6px; box-shadow:none; }
+.login-page .account-login-card .auth-tabs button.active { background:#edf3f0; color:#254e41; border-bottom-color:#315f51; }
+.login-page .account-login-card .auth-tabs button:hover { color:#254e41; background:#f4f7f6; }
+.login-page .account-login-card input,.login-page .pkc-google-form input,.login-page .pkc-profile-edit input { color:#172338; caret-color:#172338; }
+.login-page .account-login-card input::placeholder,.login-page .pkc-google-form input::placeholder,.login-page .pkc-profile-edit input::placeholder { color:#6b7786; opacity:1; }
+.login-page .account-login-card form > button { background:#315f51; color:#fff; border:1px solid #315f51; font-weight:650; }
+.login-page .account-login-card form > button:hover { background:#254b40; }
+.login-page .account-login-card .pkc-login-legal { margin:16px 0 0; font-size:.8125rem; }
+.login-page .account-login-card .pkc-login-legal a { color:#315f51; text-decoration:underline; text-underline-offset:2px; }
+
+/* Neutral first paint for both authenticated and signed-out visitors. */
+.login-page.is-auth-pending > .page-mast{width:auto;margin-inline:0}
+.login-page .pkc-auth-placeholder{min-height:112px;display:grid;align-content:center;justify-items:center;background:#fff;color:#526174;border:1px solid #d3dce4;padding:20px;gap:12px;text-align:center}
+.login-page .pkc-auth-placeholder p{margin:0;font-size:.9375rem}
+
+/* Visual groups need more breathing room than controls within each group. */
+.login-page .account-center{gap:24px}
+.login-page .spring-account{gap:24px}
+.login-page .pkc-account-security{gap:20px}
+@media(max-width:800px){
+ .login-page .account-center,.login-page .spring-account{gap:20px}
+ .login-page .pkc-account-security{gap:18px}
+}
+/* Account lifecycle controls: separate, low-emphasis settings with explicit feedback. */
+.login-page .pkc-lifecycle{min-width:0;display:grid;gap:16px}
+.login-page .pkc-lifecycle section{border-top:1px solid #e0e6eb;padding-top:16px;min-width:0}
+.login-page .pkc-lifecycle h3{font-family:inherit;font-size:.98rem;color:#172338;font-weight:700;margin:0 0 8px;line-height:1.45}
+.login-page .pkc-lifecycle form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+.login-page .pkc-lifecycle label{display:grid;gap:6px;min-width:0;color:#172338;font-size:.875rem;font-weight:650}
+.login-page .pkc-lifecycle input{min-height:48px;width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:max(1rem,1em);border:1px solid #8797a7;padding:10px 12px;background:white;color:#172338}
+.login-page .pkc-lifecycle button{white-space:normal;min-height:48px;max-width:100%;font:inherit;font-size:.875rem;font-weight:650;padding:10px 12px;border:1px solid #9daebc;background:#fff;color:#172338}
+.login-page .pkc-lifecycle form:not([data-proof-confirmed="true"]) input:user-invalid{border-color:#983346}
+.login-page .pkc-lifecycle-message{border:1px solid #b7d1c6;background:#edf6f1;color:#234c40;font-size:.875rem;line-height:1.55;overflow-wrap:anywhere;margin:12px 0;padding:12px}
+.login-page .pkc-lifecycle-message.is-error{border-color:#d4a5ac;color:#852a3b;background:#fff4f3}
+.login-page .pkc-lifecycle-blockers{padding-inline-start:1.25rem;color:#852a3b;font-size:.875rem;line-height:1.5}
+.login-page .pkc-lifecycle .pkc-closure-submit{border:1px solid #a02738;background:#a02738;color:white}
+
+/* The assisted identity request stays separate from account closure. */
+.pkc-assisted-link{border-top:1px solid #d7dfdf;margin-top:18px;padding-top:16px}
+.pkc-assisted-link h4{font-size:1rem;margin:0 0 8px;color:inherit}
+.pkc-assisted-link .pkc-assisted-check{display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.5}
+.pkc-assisted-link .pkc-assisted-check input{width:18px;height:18px;flex:0 0 18px;margin:3px 0 0}
+.pkc-assisted-link button{white-space:normal;max-width:100%}
+
+/* Optional account actions stay quiet; expanded forms and active notices remain in flow. */
+.login-page .pkc-google-form#pkc-google-bind-form{margin-top:12px}
+.login-page .pkc-google-card .pkc-account-recheck{margin-top:10px;min-height:44px;background:#fff;color:#285447;border:1px solid #d3dce4;white-space:normal}
+.login-page .spring-account .pkc-account-points-note{margin:10px 0 0}
+
+.login-page .spring-account .is-error{color:#852a3b}
+.login-page .spring-account .pkc-account-retry{min-height:44px;white-space:normal;border:1px solid #d3dce4;color:#285447;background:#fff;margin:4px 0 12px}
+
+/* Password recovery is a secondary action rather than a third account mode. */
+.login-page .account-login-card .pkc-login-recovery{display:block;width:auto;min-height:44px;padding:8px 0;margin:4px 0 0 auto;border:0;background:transparent;color:#315f51;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.875rem;box-shadow:none}
+.login-page .account-login-card .auth-recovery-heading:focus{outline:2px solid #315f51;outline-offset:3px}
+.login-page .account-login-card .pkc-login-context-links{margin:12px 0 0;font-size:.8125rem}
+.login-page .account-login-card .pkc-login-context-links a{color:#315f51;text-decoration:underline;text-underline-offset:2px}
+
+.login-page .pkc-lifecycle .pkc-account-recheck{margin-top:8px;min-height:44px;width:auto;color:#285447;background:#fff;border:1px solid #d3dce4;text-align:start}
