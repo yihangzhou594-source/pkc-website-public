@@ -27,6 +27,7 @@
     if(text)text.textContent='赛事规程';
    }
    link.href=target;
+   if(new URL(target).origin==='https://oa.pkc.example.invalid'){link.target='_blank';link.rel='noopener noreferrer';}
    link.dataset.pkcSeasonRoute='1';
   }
  }
@@ -38,6 +39,8 @@
   const target=link.dataset.pkcSeasonRoute==='1'?link.href:destination(url)||
    (url.origin===location.origin&&fullDocument.has(url.pathname)?url.href:null);
   if(!target)return;
+  // Legacy document entry before the asynchronous rewrite: let its anchor open a new tab.
+  if(new URL(target).origin==='https://oa.pkc.example.invalid'){link.href=target;link.target='_blank';link.rel='noopener noreferrer';return;}
   event.preventDefault();event.stopImmediatePropagation();location.assign(target);
  },true);
  let scheduled=false;
