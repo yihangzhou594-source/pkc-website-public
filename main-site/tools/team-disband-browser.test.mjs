@@ -48,6 +48,9 @@ async function exercise(browser,{lang='zh',role='captain',open=true,accepted=fal
    case 'pkc_spring_lobby_v2':
     body={teams:[{team:other,name:'Other team',revision:2,lanes:['中路'],contact:'fixture_contact'}],free_players:[],requests:own?[{request:'fixture-request',alias:'Fixture guest'}]:[],own:own?{team,name:'Fixture team',revision:current,disband_revision:roster,captain:role==='captain',lanes:['中路']}:null};break;
    case 'pkc_spring_team_contacts_v2':body={members:[]};break;
+   case 'pkc_weekly_availability_v1':
+    assert.deepEqual(args,{p_action:'read',p_payload:{}});
+    body={enabled:false,context_key:null,is_captain:false,accepted:false,team_name:null,policy_revision:null,weeks:[],consent_required:false,consent_version:'weekly-rally-20261229-v1'};break;
    case 'pkc_spring_team_action_v2':
     if(args.p_action!=='disband'){failures.push('Unexpected mutation: '+args.p_action);status=400;body={message:'team_unavailable'};break;}
     if(conflict&&current===5){current=6;roster=nextRevision;status=409;body={message:'team_unavailable'};break;}

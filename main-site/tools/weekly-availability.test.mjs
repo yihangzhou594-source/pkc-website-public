@@ -48,3 +48,35 @@ test('verified silent weekly authority boundaries clear old projections only, ne
  assert.equal(ui.observeAuthority(ui.snapshot(),{...result,context_key:'b'.repeat(64),consent_required:true,weeks:[{...week,can_vote:false,can_submit:false,slots:week.slots.map(slot=>({...slot,available_count:null}))}]}),true);assert.deepEqual(ui.snapshot().weeks[0].team_notes,[]);
  assert.equal(ui.observeAuthority(ui.snapshot(),{...result,enabled:false,context_key:null,team_name:null,policy_revision:null,weeks:[]}),true);assert.deepEqual(ui.snapshot().weeks,[]);assert.equal(ui.snapshot().enabled,false);
 });
+test('permissions, policy or authorised slots changing invalidate the previous weekly projection; order and aggregate refresh alone do not',async()=>{
+ for(const patch of [{policy_revision:2},{weeks:[{...week,can_vote:false}]},{weeks:[{...week,can_submit:false}]},{weeks:[{...week,slots:week.slots.slice(1)}]},{weeks:[{...week,deadline:'2027-01-21T04:00:00Z'}]}]){
+  let changes=0;const ui=createWeeklyAvailability({rpc:async()=>result,changed:()=>changes++});await ui.load('fixture');
+  const old=ui.snapshot();
+  assert.equal(ui.observeAuthority(old,{...result,weeks:[{...week,responded_count:3,slots:week.slots.slice().reverse()}]}),false);
+  assert.equal(ui.observeAuthority(old,{...result,...patch}),true);assert.equal(changes,1);
+  assert.equal(ui.observeAuthority(old,result),false,'cannot replay an old permission snapshot');
+ }
+});
+
+test('late captain read lost to a confirmed demotion even without an initial weekly projection',async()=>{
+ let release,read=0;
+ const member={...result,is_captain:false,weeks:[{...week,can_submit:false}]};
+ const ui=createWeeklyAvailability({rpc:async()=>{
+  if(++read===1)throw {status:403};
+  if(read===2)return new Promise(r=>{release=r;});
+  return result;
+ },changed:()=>{}});
+ await ui.load('fixture',{teamName:result.team_name,role:'captain'});
+ assert.equal(ui.snapshot(),null);
+ const retry=ui.load('fixture',{notify:true});
+ assert.equal(ui.roleChanged('member'),true);
+ const accept=ui.suspendRole('member');
+ accept(member);
+ release(result);await retry;
+ assert.equal(ui.snapshot().is_captain,false);
+ assert.equal(ui.snapshot().weeks[0].can_submit,false);
+ accept(result);
+ assert.equal(ui.snapshot().is_captain,false,'role check is one use');
+ await ui.load('fixture',{notify:true});
+ assert.equal(ui.snapshot(),null,'retry also enforces the verified role');
+});

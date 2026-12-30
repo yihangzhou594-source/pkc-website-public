@@ -1,11 +1,11 @@
 import {LEGACY_SCOPE,matchesSeasonScope} from '../season-context.js';
 const service = 'https://oa.pkc.example.invalid/api/predictions';
 import {SESSION_KEY as sessionKey,sessionSnapshot} from './main-session.js';
-let renderEpoch=0;
+let renderEpoch=0,renderLocale=null;
 const drafts=new Map(), submissions=new Map();
 let activeAccountId=null, cutoffTimer=0, updateTimeline=()=>{}, translateCharts=()=>{};
 const matchKey=(account,match)=>JSON.stringify([account,match.match_id,match.match_version,match.release_revision]);
-const en = () => window.pkcSeasonLanguage?.get?.() === 'en' || (!window.pkcSeasonLanguage && /^en/i.test(document.documentElement.lang));
+const en = () => (window.pkcSeasonLanguage?.get?.()||window.pkcLanguage?.get?.()||(/^en/i.test(document.documentElement.lang)?'en':'zh'))==='en';
 const L = (zh, enText) => en() ? enText : zh;
 const hk = () => new Intl.DateTimeFormat(en() ? 'en-GB' : 'zh-HK', {dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Hong_Kong'});
 const states = () => ({open:L('竞猜开放','Predictions open'), closed:L('竞猜已截止','Predictions closed'), waiting:L('等待赛果','Awaiting result'), settled:L('已结算','Settled'), cancelled:L('竞猜已取消','Cancelled')});
@@ -187,7 +187,7 @@ function voteForm(item, match, accountId, previous, cutoff, epoch) {
  const pending=submissions.get(key)||{busy:false,requestKey:null,lastPayload:null};
  submissions.set(key,pending);
  const form = append(item, 'form');
- form.className = 'prediction-form';
+ form.className = 'prediction-form';form.dataset.predictionPrivate='';
  const heading=item.querySelector('h3');
  heading.id='prediction-match-'+encodeURIComponent(match.match_id);
  form.setAttribute('aria-labelledby',heading.id);
@@ -227,7 +227,7 @@ function voteForm(item, match, accountId, previous, cutoff, epoch) {
  const submit = append(form, 'button', previous ? L('更新竞猜', 'Update prediction') : L('提交竞猜', 'Submit prediction'));
  submit.type = 'submit';
  submit.className = 'btn';
- const result = append(item, 'p');
+ const result = append(item, 'p');result.dataset.predictionPrivate='';
  feedback(result,receipt(previous, match),previous?'success':'info');
  let blocked=false;
  submit.disabled=pending.busy;
@@ -328,14 +328,31 @@ function renderSummary(own) {
   : L('你尚未有已结算的竞猜积分（账户可用积分以商城余额为准）。', 'You have no settled prediction points yet (see the Points Shop for available balance).');
 }
 
+function adoptAccount(accountId) {
+ if(activeAccountId!==accountId){drafts.clear();submissions.clear();}
+ activeAccountId=accountId;
+}
+function privateReceipt(item,text) {
+ const node=append(item,'p',text);node.dataset.predictionPrivate='';
+}
+
 async function render() {
- const epoch=++renderEpoch;
+ const epoch=++renderEpoch;renderLocale=en();
+ // The leaderboard and published schedule are independent public reads. A
+ // refresh first detaches private actions/receipts; it does not hide readable
+ // public cards while the account or personal prediction service is pending.
+ if(predictions){
+  void renderLeaderboard(epoch);
+  for(const node of list.querySelectorAll('[data-prediction-private]'))node.remove();
+  renderSummary(null);if(login)login.hidden=true;
+ }
  if(charts)chartFeedback('正在核对已公布赛程…','Checking the published schedule…','pending');
  else feedback(notice,L('正在核对已公布赛程…','Checking the published schedule…'),'pending');
  clearTimeout(cutoffTimer);updateTimeline=()=>{};list.inert=true;list.setAttribute('aria-busy','true');
  try {
   const started=performance.now();
-  const [state,snapshot] = await Promise.all([request('/public'),predictions?sessionSnapshot():Promise.resolve(null)]);
+  const snapshotPending=predictions?sessionSnapshot():Promise.resolve(null);
+  const state=await request('/public');
   if(epoch!==renderEpoch)return;
 
   const matches = matchesIn(state);
@@ -345,38 +362,20 @@ async function render() {
    else renderCharts(matches);
    return;
   }
-  if(login)login.hidden=snapshot.state!=='signed-out';
-  if (state.archived) { show(L('本届赛程已归档。', 'This season is archived.')); renderLeaderboard(epoch); renderSummary(null); return; }
-  if (!state.schedule_public) { show(L('赛程待公布。', 'The schedule has not been published yet.')); renderLeaderboard(epoch); renderSummary(null); return; }
-  if (!matches.length) { show(L('目前没有已公布的比赛。', 'No published matches yet.')); }
+  if(state.archived||!state.schedule_public){
+   show(state.archived?L('本届赛程已归档。','This season is archived.'):L('赛程待公布。','The schedule has not been published yet.'));
+   list.inert=false;
+   const snapshot=await snapshotPending;if(epoch!==renderEpoch)return;
+   adoptAccount(snapshot.session?.user?.id||null);
+   if(login)login.hidden=snapshot.state!=='signed-out';
+   return;
+  }
+  if (!matches.length) show(L('目前没有已公布的比赛。','No published matches yet.'));
   const serverTime = dateMs(state.server_time);
   const clockValid=Number.isFinite(serverTime);
   const cutoffFor=match=>started+match.start-serverTime;
-  const accountId=snapshot.session?.user?.id||null;
-  if(activeAccountId!==accountId){drafts.clear();submissions.clear();list.replaceChildren();renderSummary(null);}
-  activeAccountId=accountId;
-  let token=snapshot.session?.access_token||null;
-  let personalUnavailable=snapshot.state==='unavailable';
-  let mine = [];
-  if (token) {
-   try {
-    const own = await request('/mine', {}, token);
-    if(epoch!==renderEpoch)return;
-    if (!Array.isArray(own.predictions)) throw new Error('Unexpected receipts');
-    mine = own.predictions;
-    login.hidden = true;
-    renderSummary(own);
-   } catch (error) {
-    if(epoch!==renderEpoch)return;
-    token = null;
-    personalUnavailable=error.status!==401;
-    login.hidden=personalUnavailable;
-    renderSummary(null);
-   }
-  } else {if(login)login.hidden=personalUnavailable;renderSummary(null);}
-  if (matches.length) feedback(notice,L('已公布 ' + matches.length + ' 场。竞猜于各场开赛时自动关闭；免费参加，不需投注。', 'Published matches: ' + matches.length + '. Predictions close automatically at kickoff; free participation, no stakes.'));
+  if(matches.length)feedback(notice,L('已公布 ' + matches.length + ' 场。竞猜于各场开赛时自动关闭；免费参加，不需投注。', 'Published matches: ' + matches.length + '. Predictions close automatically at kickoff; free participation, no stakes.'));
   list.replaceChildren();const rows=[];
-  if(personalUnavailable)feedback(notice,L('暂时无法读取个人竞猜，请稍后重试。公开赛程仍可查看。','Your predictions are temporarily unavailable. You can still view the public schedule.'),'error');
   if(!clockValid&&matches.length)feedback(notice,L('暂时无法确认截止时间，竞猜暂停。','Cannot confirm cutoff time. Predictions are paused.'),'warning');
   for(const match of matches){
    const {item,title}=matchHeading(list,match);
@@ -386,22 +385,11 @@ async function render() {
    const status=append(item,'p',(match.participation_frozen===true?L('赛程待核对，竞猜暂缓','Schedule under review; predictions on hold'):label)+' · '+match.code);
    const scoring=match.scoring||{exact:3,winner:1};
    if(Number.isInteger(scoring.exact)&&Number.isInteger(scoring.winner)&&scoring.exact>=scoring.winner&&scoring.winner>=1)append(item,'p',L('本场评分：准确比分 '+scoring.exact+' 分 · 仅胜负 '+scoring.winner+' 分','Match scoring: exact '+scoring.exact+' pts · winner only '+scoring.winner+' pts'));
-   const row={item,title,status,match,cutoff,close:null};rows.push(row);
-   const outcome = match.result;
-   if (match.status === 'settled' && Number.isInteger(outcome?.a) && Number.isInteger(outcome?.b)) {
-    append(item, 'p', L('正式比分：', 'Official score: ') + outcome.a + ' : ' + outcome.b);
-    if (match.correction_pending === true) append(item, 'p', L('组委会正在复核比分。', 'The Committee is reviewing the score.'));
-   }
-   const previous = mine.find(row => sameRelease(row, match));
-   if(active&&token)row.close=voteForm(item,match,accountId,previous,cutoff,epoch);
-   else if (previous) {
-    append(item, 'p', receipt(previous, match));
-    if (match.status === 'settled' && Number.isInteger(outcome?.a) && Number.isInteger(outcome?.b) && outcome.a !== outcome.b) {
-     const exact = Number.isInteger(previous.score_a) && Number.isInteger(previous.score_b);
-     const hitExact = exact && previous.score_a === outcome.a && previous.score_b === outcome.b;
-     const hitWinner = previous.winner === (outcome.a > outcome.b ? 'a' : 'b');
-     append(item, 'p', hitExact ? L('我的竞猜：准确比分','My prediction: exact score') : hitWinner ? L('我的竞猜：猜中胜负','My prediction: correct winner') : L('我的竞猜：未猜中','My prediction: missed'));
-    }
+   rows.push({item,title,status,match,cutoff,close:null});
+   const outcome=match.result;
+   if(match.status==='settled'&&Number.isInteger(outcome?.a)&&Number.isInteger(outcome?.b)){
+    append(item,'p',L('正式比分：','Official score: ')+outcome.a+' : '+outcome.b);
+    if(match.correction_pending===true)append(item,'p',L('组委会正在复核比分。','The Committee is reviewing the score.'));
    }
   }
   updateTimeline=()=>{
@@ -419,11 +407,64 @@ async function render() {
    const future=rows.filter(row=>row.cutoff>now&&row.match.status!=='cancelled').map(row=>row.cutoff);
    if(future.length)cutoffTimer=setTimeout(updateTimeline,Math.min(2147483647,Math.max(1,Math.ceil(Math.min(...future)-now))));
   };
-  updateTimeline();renderLeaderboard(epoch);
+  updateTimeline();
+  // Only public nodes exist at this point. They are readable even if the SDK
+  // or the independently authorized /mine request is slow.
+  list.inert=false;
+  const snapshot=await snapshotPending;if(epoch!==renderEpoch)return;
+  const accountId=snapshot.session?.user?.id||null;
+  adoptAccount(accountId);
+  let token=snapshot.session?.access_token||null,mine=[];
+  let personalUnavailable=snapshot.state==='unavailable';
+  if(login)login.hidden=snapshot.state!=='signed-out';
+  if(token){
+   if(summary){summary.hidden=false;summary.textContent=L('正在读取个人竞猜…','Loading your predictions…');}
+   try{
+    const own=await request('/mine',{},token);if(epoch!==renderEpoch)return;
+    if(!Array.isArray(own.predictions))throw Error('Unexpected receipts');
+    // Ownership must still match after the network receipt. Storage events also
+    // invalidate the epoch, but the writing tab may not emit one on sign-out.
+    const latest=await sessionSnapshot();if(epoch!==renderEpoch)return;
+    if(latest.state==='authenticated'&&latest.session.user.id!==accountId){void render();return;}
+    if(latest.state!=='authenticated'){
+     token=null;personalUnavailable=latest.state==='unavailable';
+     if(latest.state==='signed-out')adoptAccount(null);
+     if(login)login.hidden=personalUnavailable;
+     renderSummary(null);
+    }else{
+     mine=own.predictions;
+     if(login)login.hidden=true;
+     renderSummary(own);
+    }
+   }catch(error){
+    if(epoch!==renderEpoch)return;
+    token=null;personalUnavailable=error.status!==401;
+    if(login)login.hidden=personalUnavailable;
+    renderSummary(null);
+   }
+  }
+  if(personalUnavailable)feedback(notice,L('暂时无法读取个人竞猜，请稍后重试。公开赛程仍可查看。','Your predictions are temporarily unavailable. You can still view the public schedule.'),'error');
+  if(!clockValid&&matches.length)feedback(notice,L('暂时无法确认截止时间，竞猜暂停。','Cannot confirm cutoff time. Predictions are paused.'),'warning');
+  for(const row of rows){
+   const {item,match,cutoff}=row;
+   const active=match.status==='open'&&clockValid&&performance.now()<cutoff;
+   const previous=mine.find(receiptRow=>sameRelease(receiptRow,match));
+   const outcome=match.result;
+   if(active&&token)row.close=voteForm(item,match,accountId,previous,cutoff,epoch);
+   else if(previous){
+    privateReceipt(item,receipt(previous,match));
+    if(match.status==='settled'&&Number.isInteger(outcome?.a)&&Number.isInteger(outcome?.b)&&outcome.a!==outcome.b){
+     const exact=Number.isInteger(previous.score_a)&&Number.isInteger(previous.score_b);
+     const hitExact=exact&&previous.score_a===outcome.a&&previous.score_b===outcome.b;
+     const hitWinner=previous.winner===(outcome.a>outcome.b?'a':'b');
+     privateReceipt(item,hitExact?L('我的竞猜：准确比分','My prediction: exact score'):hitWinner?L('我的竞猜：猜中胜负','My prediction: correct winner'):L('我的竞猜：未猜中','My prediction: missed'));
+    }
+   }
+  }
+  updateTimeline();
  } catch {
   if(epoch!==renderEpoch)return;
   renderSummary(null);if(login)login.hidden=true;
-  if(predictions)renderLeaderboard(epoch);
   if(charts){list.replaceChildren();chartFeedback('暂时无法读取赛事数据，请稍后再试。', 'Match data is temporarily unavailable. Please try again later.','error');}
   else show(L('暂时无法读取正式赛程，请稍后再试。', 'The official schedule is temporarily unavailable. Please try again later.'),'error');
  } finally {
@@ -431,7 +472,7 @@ async function render() {
  }
 }
 
-document.addEventListener('pkc-language-change', () => { if(charts)translateCharts();else render(); });
+document.addEventListener('pkc-language-change', () => { if(charts)translateCharts();else if(renderLocale!==en())render(); });
 if(predictions){
  window.addEventListener('storage',event=>{if(event.key===sessionKey||event.key===null){if(login)login.hidden=true;list.replaceChildren();renderSummary(null);render();}});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateTimeline();});

@@ -37,6 +37,8 @@ try{
    await page.waitForTimeout(5100);state='closed';await focusCheck();await page.locator('#registration-update-notice').waitFor();
    assert.equal(await page.getByText('recruit_contact',{exact:false}).count(),0,'known closure must remove stale recruitment details without manual refresh');
    if(role==='captain'){assert(await page.getByText('assigned_contact',{exact:false}).count(),'assigned teammate contact remains authorized');assert(await page.locator('#weekly-availability .weekly-cell').first().isEnabled(),'independent authorized Rally remains enabled despite recruitment closure');assert(await page.locator('#recruitment-profile button[type=submit]').isEnabled(),'independently editable profile remains enabled');}
+   assert.equal(await page.locator('.rc-registration-progress .rc-step-jump').count(),0,'no dead action links after closure');
+   assert.equal(await page.locator('#attendance-commitment input:enabled,#registration-submit input:enabled').count(),0);
    await page.locator('#lang-toggle').click();assert.equal(await page.getByText('recruit_contact',{exact:false}).count(),0,'language toggle cannot resurrect revoked projection');
    if(role==='captain')assert(await page.getByText('assigned_contact',{exact:false}).count());
    assert.equal(writes,0);

@@ -37,7 +37,7 @@ async function scenario(browser,{lang='zh',role='captain',open=true,accepted=fal
   case 'pkc_spring_review_v2':body=accepted?{state:'accepted',team_name:'Fixture team',slot:3,accepted_at:'2027-01-12T04:30:00Z'}:{state:'pending',team_id:team,role:stateRole,team_name:'Fixture team',version:'att-v1',terms:'Synthetic fixture only',membership_id:stateRole==='captain'?captainMembership:target,confirmed_at:null,can_confirm:true,...(stateRole==='captain'?{members:capacityFixture==='unknown'?null:Number.isInteger(capacityFixture)?Array.from({length:capacityFixture},(_,i)=>({alias:i===0?'Fixture captain':'Fixture teammate '+i,self:i===0,confirmed:true})):[{alias:'Fixture captain',self:true,confirmed:true},{alias:'Fixture teammate',self:false,confirmed:false}]}:{})};break;
   case 'pkc_spring_lobby_v2':body={teams:[{name:'Other team'}],free_players:[],requests:capacityFixture!==null?[{request,alias:'Fixture applicant'}]:[],own:own()};break;
   case 'pkc_spring_team_contacts_v2':body={role:stateRole,members:[{alias:'Fixture captain',role:stateRole==='captain'?'captain':'member',contact:'captain_wechat',primary:'中路',heroes:[]},...(!removed?[{alias:'Fixture teammate',role:stateRole==='captain'?'member':'captain',contact:'member_wechat',primary:'打野',heroes:[]}]:[])]};break;
-  case 'pkc_weekly_availability_v1':body={enabled:false};break;
+  case 'pkc_weekly_availability_v1':assert.deepEqual(args,{p_action:'read',p_payload:{}});body={enabled:false,context_key:null,is_captain:false,accepted:false,team_name:null,policy_revision:null,weeks:[],consent_required:false,consent_version:'weekly-rally-20261229-v1'};break;
   case 'pkc_spring_team_action_v2':
    writes.push(args);if(obsolete&&writes.length===1){current=8;currentRoster='b'.repeat(64);status=409;body={message:'team_unavailable'};break;}
    if(args.p_action==='remove'){removed=true;transfer=null;}
@@ -64,7 +64,21 @@ async function scenario(browser,{lang='zh',role='captain',open=true,accepted=fal
    if(accepted){assert.equal(await save.count(),0);assert.equal(await accept.count(),0);assert.equal(await full.count(),0);assert.equal(await unknown.count(),0);}
    else{
     const enabled=open&&capacityFixture===5;
-    assert.equal(await save.isEnabled(),enabled);assert.equal(await accept.isEnabled(),enabled);assert.equal(await lanes.count(),5);
+    const fold=page.locator('.rc-full-recruitment');
+    // When intake is closed no applicant details may be shown. Inspect the
+    // original disabled fields inside the full-team disclosure as well.
+    if(capacityFixture===6&&!open){
+     assert.equal(await fold.evaluate(el=>el.open),false);
+     await fold.locator('summary').click();
+    }else assert.equal(await fold.count(),0,'never fold a pending request');
+    assert.equal(await save.isEnabled(),enabled);if(open){
+     assert.equal(await accept.isEnabled(),enabled);
+     assert(await page.evaluate(()=>!!(document.querySelector('#join-requests').compareDocumentPosition(document.querySelector('.rc-lanes'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+    }else{
+     assert.equal(await accept.count(),0);
+     assert.equal(await page.getByText('Fixture applicant',{exact:false}).count(),0,'closed recruitment must remove applicant details');
+    }
+    assert.equal(await lanes.count(),5);
     for(const lane of await lanes.all())assert.equal(await lane.isEnabled(),enabled);
     assert.equal(await full.count(),capacityFixture===6?1:0);assert.equal(await unknown.count(),capacityFixture==='unknown'?1:0);
     if(open)assert(await button('remove').isEnabled(),'full or unknown roster must preserve existing independent management');
