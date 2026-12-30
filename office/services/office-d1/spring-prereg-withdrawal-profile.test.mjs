@@ -136,3 +136,90 @@ test('join request status is private to applicant and exact current request is i
  await assert.rejects(f.run('anon',null,'SELECT public.pkc_spring_lobby_v2() v'));
  }finally{await f.db.close();}
 });
+
+test('optional rank and heroes are versioned recruitment overrides, never identity evidence; existing projections keep their privacy boundaries',async()=>{
+ const f=await fixture();try{
+ await f.db.exec(await readFile(new URL('spring-join-request-status-20261229.sql',import.meta.url),'utf8'));
+ const migrationURL=new URL('spring-recruitment-profile-v2-20261230.sql',import.meta.url);
+ try{await f.db.exec(await readFile(migrationURL,'utf8'));await f.db.exec(await readFile(migrationURL,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+ const v2=(n,action='read',p={})=>f.auth(n,'SELECT public.pkc_spring_recruitment_profile_v2($1,$2) v',[action,JSON.stringify(p)]);
+ const payload=(v,revision,rank,heroes,peak_score=2000,declaration='Synthetic declaration')=>({application_version:v,revision,rank,heroes,peak_score,declaration});
+ const snapshot=async n=>(await f.db.query('SELECT a.version,a.state,a.data,a.pics_version,a.card_version,c.mode,c.pics_version cp,c.card_version cc,p.eligibility_version FROM '+ns+'.spring_application a JOIN '+ns+'.spring_application_consent c ON c.applicant=a.user_id AND c.version=a.version JOIN '+ns+'.spring_profiles p ON p.user_id=a.user_id WHERE a.user_id=$1',[uid(n)])).rows[0];
+ const initialHeroes=[{name:'Synthetic hero A',power:1234}],editedHeroes=[{name:'Synthetic hero B',power:2345},{name:'Synthetic hero C',power:3456}];
+ await f.open();await f.apply(4,0,{...fields(4),rank:'Synthetic rank',heroes:initialHeroes});
+ const before=await snapshot(4);
+ const first=await v2(4);assert.equal(first.enabled,true);assert.equal(first.can_edit,true);assert.equal(first.rank,'Synthetic rank');assert.deepEqual(first.heroes,initialHeroes);assert.equal(first.revision,0);
+ const oldFirst=await profile(f,4);assert.deepEqual(Object.keys(oldFirst).sort(),['application_version','can_edit','declaration','enabled','peak_score','revision']);
+ const edited=await v2(4,'save',payload(1,0,'Updated rank',editedHeroes));
+ assert.equal(edited.revision,1);assert.equal(edited.rank,'Updated rank');assert.deepEqual(edited.heroes,editedHeroes);assert.deepEqual(await snapshot(4),before);
+ await assert.rejects(v2(4,'save',payload(1,0,'Stale',[])),/recruitment_profile_stale/);
+ await assert.rejects(v2(4,'save',payload(2,1,'Stale',[])),/recruitment_profile_stale/);
+ for(const invalid of [
+  {...payload(1,1,'<unsafe>',[])}, {...payload(1,1,'12345678',[])}, {...payload(1,1,'an overly long rank which is invalid',[])},
+  {...payload(1,1,'Valid',[{name:'Unsafe@hero',power:1}])}, {...payload(1,1,'Valid',[{name:4,power:1}])},
+  {...payload(1,1,'Valid',[{name:'Hero',power:1.5}])}, {...payload(1,1,'Valid',[{name:'Hero',power:1000000}])},
+  {...payload(1,1,'Valid',[{name:'Hero',power:100,uid:1}])}, {...payload(1,1,'Valid',Array.from({length:4},(_,i)=>({name:'Hero '+i,power:1})))}
+ ])await assert.rejects(v2(4,'save',invalid),/recruitment_profile_invalid/);
+ await assert.rejects(v2(4,'save',{...payload(1,1,'Valid',[]),user_id:uid(3)}),/recruitment_profile_stale/);
+ await assert.rejects(f.run('anon',uid(4),'SELECT public.pkc_spring_recruitment_profile_v2($1,$2) v',['read','{}']));
+ await assert.rejects(f.auth(4,'SELECT * FROM '+ns+'.spring_recruitment_profile'));
+ const olderSave=await profile(f,4,'save',{application_version:1,revision:1,peak_score:2010,declaration:'Old client compatible'});
+ assert.equal(olderSave.revision,2);assert.deepEqual(Object.keys(olderSave).sort(),Object.keys(oldFirst).sort());
+ assert.equal((await v2(4)).rank,'Updated rank');assert.deepEqual((await v2(4)).heroes,editedHeroes);
+ const other=await v2(3);assert.equal(other.enabled,false);assert.equal(other.rank,'');assert.deepEqual(other.heroes,[]);
+ await f.apply(3);assert.equal((await v2(3)).rank,'');assert.deepEqual((await v2(3)).heroes,[]);
+ await f.card(4,1,'decision');const item=(await f.queue(9)).find(x=>x.alias===fields(4).alias);await f.auth(9,'SELECT public.pkc_spring_decide_v2($1,$2,true,$3,$4) v',[item.id,item.version,'fixture','']);
+ await f.approve(1);await f.approve(2);const t=await captainTeam(f,1);await f.db.query('INSERT INTO '+ns+'.spring_members(team_id,user_id) VALUES($1,$2)',[t,uid(2)]);
+ const player=(await f.lobby(1)).free_players.find(x=>x.alias===fields(4).alias);assert(player);assert.equal(player.rank,'Updated rank');assert.deepEqual(player.heroes,editedHeroes);assert.equal(player.contact,fields(4).wechat);assert.deepEqual(Object.keys(player).sort(),['alias','contact','declaration','heroes','peak_score','primary','rank','secondary']);
+ assert.deepEqual((await f.lobby(2)).free_players,[]);
+ const committee=()=>f.run('anon',null,'SELECT public.pkc_oa_spring_recruitment_profiles_v2() v',[],{'x-pkc-control':key});
+ const committeePlayer=(await committee()).profiles.find(x=>x.alias===fields(4).alias);assert(committeePlayer);assert.equal(committeePlayer.rank,'Updated rank');assert.deepEqual(committeePlayer.heroes,editedHeroes);assert.deepEqual(Object.keys(committeePlayer).sort(),['alias','declaration','heroes','peak_score','rank']);
+ const oldCommittee=await f.run('anon',null,'SELECT public.pkc_oa_spring_recruitment_profiles_v1() v',[],{'x-pkc-control':key});assert.deepEqual(Object.keys(oldCommittee.profiles.find(x=>x.alias===fields(4).alias)).sort(),['alias','declaration','peak_score']);
+ await assert.rejects(f.run('anon',null,'SELECT public.pkc_oa_spring_recruitment_profiles_v2() v'));await assert.rejects(f.auth(1,'SELECT public.pkc_oa_spring_recruitment_profiles_v2() v'));
+ const contacts=n=>f.auth(n,'SELECT public.pkc_spring_team_contacts_v2() v');
+ assert.deepEqual((await contacts(4)).members,[]);
+ await f.db.query('INSERT INTO '+ns+'.spring_members(team_id,user_id) VALUES($1,$2)',[t,uid(4)]);
+ const member=(await contacts(2)).members.find(x=>x.alias===fields(4).alias);assert(member);assert.equal(member.rank,'Updated rank');assert.deepEqual(member.heroes,editedHeroes);assert(!Object.hasOwn(member,'declaration'));assert(!Object.hasOwn(member,'uid'));
+ assert(!(await f.lobby(1)).free_players.some(x=>x.alias===fields(4).alias));assert.deepEqual((await contacts(3)).members,[]);
+ const cleared=await v2(4,'save',payload(1,2,'',[]));assert.equal(cleared.rank,'');assert.deepEqual(cleared.heroes,[]);assert.equal((await contacts(2)).members.find(x=>x.alias===fields(4).alias).rank,'');
+ await f.close();assert.equal((await v2(4)).enabled,true);assert.equal((await v2(4)).can_edit,false);await assert.rejects(v2(4,'save',payload(1,3,'Closed',[])),/recruitment_profile_stale/);
+ await f.open();await f.db.query('UPDATE '+ns+'.spring_application_consent SET pics_version=$1 WHERE applicant=$2 AND version=1',['changed-consent',uid(4)]);assert.equal((await v2(4)).enabled,false);assert.deepEqual((await v2(4)).heroes,[]);await assert.rejects(v2(4,'save',payload(1,3,'No consent',[])),/recruitment_profile_stale/);
+ await f.db.query('UPDATE '+ns+'.spring_application_consent SET pics_version=$1 WHERE applicant=$2 AND version=1',['fixture-pics',uid(4)]);
+ const acceptedTeam=uid(7777);await f.db.query('INSERT INTO '+ns+'.accepted_teams(season,team_id,team_name,captain_id,slot,roster_size) VALUES($1,$2,$3,$4,1,5)',['2027-spring',acceptedTeam,'Synthetic Accepted',uid(4)]);await f.db.query('INSERT INTO '+ns+'.accepted_members VALUES($1,$2,$3,$4)',['2027-spring',acceptedTeam,uid(4),'Synthetic Accepted Player']);assert.equal((await v2(4)).can_edit,false);await assert.rejects(v2(4,'save',payload(1,3,'Locked',[])),/recruitment_profile_stale/);
+ await f.close();await f.db.exec("UPDATE "+ns+".season SET archived=true WHERE id='2027-spring'");assert.equal((await v2(4)).enabled,false);assert.deepEqual((await v2(4)).heroes,[]);assert.deepEqual((await committee()).profiles,[]);
+ }finally{await f.db.close();}
+});
+
+test('v2 recruitment overrides do not survive cancellation or cross into a subsequent application version; existing ACL and RLS stay intact',async()=>{
+ const f=await fixture();try{
+  await f.db.exec(await readFile(new URL('spring-join-request-status-20261229.sql',import.meta.url),'utf8'));
+  const privileges=async()=>(await f.db.query("SELECT n.nspname,p.proname,p.proacl::text acl,p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname='pkc_oa_enrollment' AND p.proname IN ('spring_lobby','spring_team_contacts')) OR (n.nspname='public' AND p.proname IN ('pkc_spring_recruitment_profile_v1','pkc_spring_lobby_v2','pkc_spring_team_contacts_v2','pkc_oa_spring_recruitment_profiles_v1')) ORDER BY n.nspname,p.proname")).rows;
+  const acl=await privileges();await f.db.exec(await readFile(new URL('spring-recruitment-profile-v2-20261230.sql',import.meta.url),'utf8'));assert.deepEqual(await privileges(),acl);
+  const rls=(await f.db.query("SELECT relrowsecurity v FROM pg_class WHERE oid='pkc_oa_enrollment.spring_recruitment_profile'::regclass")).rows[0].v;assert.equal(rls,true);
+  const v2=(n,action='read',p={})=>f.auth(n,'SELECT public.pkc_spring_recruitment_profile_v2($1,$2) v',[action,JSON.stringify(p)]);
+  const original={application_version:1,revision:0,rank:'Old rank',heroes:[{name:'Old hero',power:50}],peak_score:510,declaration:'Old synthetic declaration'};
+  await f.open();await f.apply(1);await v2(1,'save',original);
+  await cancel(f,1,1);assert.equal((await v2(1)).enabled,false);assert.equal((await v2(1)).rank,'');await assert.rejects(v2(1,'save',{...original,revision:1}),/recruitment_profile_stale/);
+  await f.apply(1,1,{...fields(1),rank:'New initial rank',heroes:[{name:'New initial hero',power:99}]});
+  const next=await v2(1);assert.equal(next.application_version,2);assert.equal(next.revision,0);assert.equal(next.rank,'New initial rank');assert.deepEqual(next.heroes,[{name:'New initial hero',power:99}]);assert.equal(next.peak_score,null);assert.equal(next.declaration,'');
+  await assert.rejects(v2(1,'save',{...original,revision:1}),/recruitment_profile_stale/);
+  assert.equal((await profile(f,1)).revision,0);
+ }finally{await f.db.close();}
+});
+
+test('v2 displays legacy gameplay fields as normalized safe text without mutating reviewed input; invalid legacy characters need explicit correction',async()=>{
+ const f=await fixture();try{
+  await f.db.exec(await readFile(new URL('spring-join-request-status-20261229.sql',import.meta.url),'utf8'));
+  await f.db.exec(await readFile(new URL('spring-recruitment-profile-v2-20261230.sql',import.meta.url),'utf8'));
+  await f.open();
+  const legacy={...fields(7),rank:'  Legacy <rank>  ',heroes:[{name:123,power:50},{name:'  <legacy hero>  ',power:99}]};
+  await f.apply(7,0,legacy);
+  const v2=(action='read',p={})=>f.auth(7,'SELECT public.pkc_spring_recruitment_profile_v2($1,$2) v',[action,JSON.stringify(p)]);
+  const before=(await f.db.query('SELECT data v FROM '+ns+'.spring_application WHERE user_id=$1',[uid(7)])).rows[0].v;
+  const result=await v2();assert.equal(result.rank,'Legacy <rank>');assert.deepEqual(result.heroes,[{name:'123',power:50},{name:'<legacy hero>',power:99}]);
+  await assert.rejects(v2('save',{application_version:1,revision:0,rank:result.rank,heroes:result.heroes,peak_score:null,declaration:''}),/recruitment_profile_invalid/);
+  await f.card(7,1,'decision');const item=(await f.queue(9)).find(x=>x.alias===fields(7).alias);await f.auth(9,'SELECT public.pkc_spring_decide_v2($1,$2,true,$3,$4) v',[item.id,item.version,'fixture','']);
+  const committee=await f.run('anon',null,'SELECT public.pkc_oa_spring_recruitment_profiles_v2() v',[],{'x-pkc-control':key});const p=committee.profiles.find(x=>x.alias===fields(7).alias);assert.equal(p.rank,result.rank);assert.deepEqual(p.heroes,result.heroes);
+  const corrected=await v2('save',{application_version:1,revision:0,rank:'Legacy rank',heroes:[{name:'123',power:50},{name:'Corrected hero',power:99}],peak_score:null,declaration:''});assert.equal(corrected.rank,'Legacy rank');assert.deepEqual((await f.db.query('SELECT data v FROM '+ns+'.spring_application WHERE user_id=$1',[uid(7)])).rows[0].v,before);
+ }finally{await f.db.close();}
+});

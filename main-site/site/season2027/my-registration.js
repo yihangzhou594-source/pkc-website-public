@@ -7,6 +7,7 @@ import {SUPABASE_URL,SUPABASE_KEY} from './supabase-public.js';
 import {SESSION_KEY,sessionSnapshot,updateRegistrationChrome} from './main-session.js';
 import {createWeeklyAvailability,validateWeeklyResponse,weeklyPhone} from './weekly-availability.js';
 import {layoutRegistrationWizard,refreshRegistrationWizardProgress,refreshWeeklyLink,verifiedCaptainRoster,receiptTransition} from './registration-wizard.js';
+import {readRecruitmentProfile,recruitmentPayload,recruitmentReceipt,validRecruitmentRank,validRecruitmentHeroes} from './recruitment-profile.js';
 let activeSession=null,authStatus='unavailable',loadEpoch=0,identityEpoch=0,firstRegistrationEntry=location.pathname==="/season2027/my-registration";
 const LANES=['对抗路','打野','中路','发育路','游走'];
 const RANKS=['钻石','星耀','王者','荣耀王者','传奇王者'];
@@ -48,7 +49,7 @@ const TEXT={
   requiredNote:'带 * 为必填项。',
   name:'证件英文姓名', uid:'十位学号', uidHelp:'输入正好 10 位数字，保留开头的 0。',
   from:'修业期开始', to:'修业期结束', alias:'中文游戏昵称', englishAlias:'英文昵称（选填）',
-  recruitProfileTitle:'招募资料（选填）', recruitProfileCurrentEditScope:'当前可更新巅峰分和参赛宣言；段位及擅长英雄来自你提交的预注册资料。', recruitProfileHelp:'仅本人、符合条件且尚未成功报名的队长（本人未组队时）及组委会可查看参赛宣言与巅峰分。请勿填写真实姓名、学号、证件号码或其他敏感信息。', peakScore:'巅峰分（选填）', declaration:'参赛宣言（选填）', declarationHelp:'最多200字；不填写不影响参赛资格。', saveRecruitProfile:'保存招募资料', recruitProfileSaved:'招募资料已保存。', recruitDraftUnsaved:'预注册已提交，选填招募资料尚未保存。以下内容在当前页面保留，可重试保存；刷新或离开页面前请先保存或复制。', appliedWithRecruitProfile:'预注册与选填招募资料均已保存，等待核验。', appliedRecruitPending:'预注册已提交，等待核验；选填招募资料未保存，请在下方重试。', invalidRecruitProfile:'巅峰分须为0至9999整数；宣言最多200字，不含尖括号、@、连续8位数字或控制字符。', cancelTitle:'撤回预注册', cancelHelp:'撤回后不再保留本届参赛资格，可在报名开放时重新提交，不影响官网账号及积分。', cancelTeamHelp:'队长须先转让队长或解散队伍，再撤回本人预注册。', cancelLeavesTeam:'你尚未正式报名，撤回预注册时会同时退出当前队伍，并取消相关队伍申请及参赛确认。', cancelConfirmWithTeam:'确定撤回本届预注册并同时退出当前队伍？本届资格、申请版本及参赛确认将失效；不会影响官网账号及积分。', cancelButton:'撤回预注册', cancelConfirm:'确定撤回本届预注册？本届资格将失效、原申请版本不再生效。此操作不影响官网账号及积分。', cancelSuccess:'已撤回本届预注册。', cancelledNotice:'预注册已撤回。如需重新参赛，请在报名开放期间重新提交申请并完成核验。', wechat:'微信号', wechatHelp:'3–32 位字母、数字、下划线或连字符。', rank:'段位（选填，填写当前段位）', rankChoose:'请选择段位', rankHelp:'官网预注册、审核与提交不设段位门槛，也不要求王者赛宝凭证；可留空。填写的内容仅用于招募及队内协作。', rankNoGate:'官网预注册与审核不设段位门槛，无需赛宝凭证。之后在王者赛宝报名须达到钻石及以上。', errRank:'段位说明最多 20 个字符，且不能包含 @ 或连续 8 位数字。',
+  recruitProfileTitle:'招募资料（选填）', recruitProfileCurrentEditScope:'当前可更新巅峰分和参赛宣言；段位及擅长英雄来自你提交的预注册资料。', recruitProfileGameplayScope:'可更新段位、擅长英雄、巅峰分及参赛宣言。段位和英雄仅用于队内联络、符合条件的队长招募及组委会查看，不影响资格核验。', recruitProfileReadOnly:'当前报名状态不允许修改招募资料。', recruitProfileLegacyCorrection:'早期填写的段位或英雄名称包含不再允许的字符（例如尖括号）。这些原始文本仅供核对，请更正后再保存。', recruitProfileNoValue:'未填写', recruitDraftConflict:'当前已保存的资料已变化或需要更正，不能直接覆盖。请先核对已保存版本，必要时复制下面的未保存内容。', recruitSavedPreview:'核对已保存资料', recruitSavedUnavailable:'当前无法核对已保存版本。未保存内容仍在下方，可复制或放弃。', recruitDiscard:'放弃未保存草稿', recruitDiscardConfirm:'仅放弃此页未保存的招募草稿。已提交的预注册及已保存资料不会改变。确定吗？', recruitDiscarded:'已放弃本页未保存的草稿。', recruitProfileHelp:'仅本人、符合条件且尚未成功报名的队长（本人未组队时）及组委会可查看参赛宣言与巅峰分。请勿填写真实姓名、学号、证件号码或其他敏感信息。', peakScore:'巅峰分（选填）', declaration:'参赛宣言（选填）', declarationHelp:'最多200字；不填写不影响参赛资格。', saveRecruitProfile:'保存招募资料', recruitProfileSaved:'招募资料已保存。', recruitDraftUnsaved:'预注册已提交，选填招募资料尚未保存。以下内容在当前页面保留，可重试保存；刷新或离开页面前请先保存或复制。', appliedWithRecruitProfile:'预注册与选填招募资料均已保存，等待核验。', appliedRecruitPending:'预注册已提交，等待核验；选填招募资料未保存，请在下方重试。', invalidRecruitProfile:'巅峰分须为0至9999整数；宣言最多200字，不含尖括号、@、连续8位数字或控制字符。', cancelTitle:'撤回预注册', cancelHelp:'撤回后不再保留本届参赛资格，可在报名开放时重新提交，不影响官网账号及积分。', cancelTeamHelp:'队长须先转让队长或解散队伍，再撤回本人预注册。', cancelLeavesTeam:'你尚未正式报名，撤回预注册时会同时退出当前队伍，并取消相关队伍申请及参赛确认。', cancelConfirmWithTeam:'确定撤回本届预注册并同时退出当前队伍？本届资格、申请版本及参赛确认将失效；不会影响官网账号及积分。', cancelButton:'撤回预注册', cancelConfirm:'确定撤回本届预注册？本届资格将失效、原申请版本不再生效。此操作不影响官网账号及积分。', cancelSuccess:'已撤回本届预注册。', cancelledNotice:'预注册已撤回。如需重新参赛，请在报名开放期间重新提交申请并完成核验。', wechat:'微信号', wechatHelp:'3–32 位字母、数字、下划线或连字符。', rank:'段位（选填，填写当前段位）', rankChoose:'请选择段位', rankHelp:'官网预注册、审核与提交不设段位门槛，也不要求王者赛宝凭证；可留空。填写的内容仅用于招募及队内协作。', rankNoGate:'官网预注册与审核不设段位门槛，无需赛宝凭证。之后在王者赛宝报名须达到钻石及以上。', errRank:'段位说明最多 20 个字符，且不能包含尖括号、@ 或连续 8 位数字。',
   primary:'首选分路', primaryChoose:'请选择首选分路', secondary:'备选分路', secondaryNone:'不选',
   heroesLegend:'擅长英雄（选填，最多 3 个）', heroGroup:'擅长英雄 {n}', heroName:'英雄名称', heroPower:'英雄战力',
   consentPics:'我已阅读并同意当前版本的个人资料收集声明（版本：{version}）。',
@@ -58,7 +59,7 @@ const TEXT={
   errUid:'学号须为正好 10 位数字。', errDates:'修业期开始日期不能晚于结束日期。',
   errAlias:'昵称须为 1–40 个字符，且不能包含 @ 或连续 8 位数字。',
   errWechat:'微信号须为 3–32 位字母、数字、下划线或连字符。',
-  errHeroName:'英雄名称须为 1–22 个字符，且不能包含 @ 或连续 8 位数字。',
+  errHeroName:'英雄名称须为 1–22 个字符，且不能包含尖括号、@ 或连续 8 位数字。',
   errHeroPower:'英雄战力须为 0–999999 的整数。',
   pendingTitle:'资料审核中', pendingCardApprovedTitle:'证件已核验，资格审核待完成', pendingCardApprovedHint:'本次申请的学生证人工核验已通过。组委会仍需完成参赛资格审核或同步确认；无需重新上传、重新预注册。', pendingQualificationRefresh:'刷新资格审核状态', pendingUploadTitle:'等待上传学生证', pendingUploadHint:'请在下方上传本人当前申请版本的有效学生证。上传成功后进入人工核验，无需重复上传。', pendingUnavailableTitle:'等待状态核对', pendingUnavailableHint:'暂时无法核对当前证件状态。请重新查询，不要重复上传。', pendingReturnedTitle:'证件审核已退回', pendingReturnedHint:'请查阅下方退回原因，并重新提交预注册生成新申请版本。', pendingTaskTitle:'证件提交尚未完成', pendingTaskHint:'请查阅下方上传状态并按提示操作。', pendingBody:'核验人员会核对你的学生身份与游戏资料。审核期间无需重复提交；如需补正，申请会被退回并在此显示。',
   pendingNext:'下一步：审核通过后，本页会显示组队大厅、参赛时间承诺与正式报名入口。',
@@ -139,7 +140,7 @@ const TEXT={
   requiredNote:'Fields marked * are required.',
   name:'Full English name on student card', uid:'10-digit student number', uidHelp:'Enter exactly 10 digits and keep any leading 0.',
   from:'Study period start', to:'Study period end', alias:'Chinese in-game name', englishAlias:'English in-game name (optional)',
-  recruitProfileTitle:'Recruitment profile (optional)', recruitProfileCurrentEditScope:'Peak score and declaration can be updated here. Rank and main heroes come from your submitted pre-registration.', recruitProfileHelp:'Only you, eligible captains who have not successfully registered (while you are ungrouped), and the Organising Committee may view your declaration and peak score. Do not enter legal names, university IDs, document numbers or other sensitive information.', peakScore:'Peak score (optional)', declaration:'Participation declaration (optional)', declarationHelp:'Up to 200 characters. Leaving it blank does not affect eligibility.', saveRecruitProfile:'Save recruitment profile', recruitProfileSaved:'Recruitment profile saved.', recruitDraftUnsaved:'Pre-registration was submitted, but the optional recruitment profile was not saved. Your entries are retained on this page; retry saving or copy them before refreshing or leaving.', appliedWithRecruitProfile:'Pre-registration and the optional recruitment profile were saved. Awaiting verification.', appliedRecruitPending:'Pre-registration was submitted and awaits verification; the optional recruitment profile was not saved. Retry below.', invalidRecruitProfile:'Peak score must be a whole number from 0 to 9999. Declaration: up to 200 characters, no angle brackets, @, eight consecutive digits or control characters.', cancelTitle:'Withdraw pre-registration', cancelHelp:'Withdrawal invalidates your eligibility for this season. You may reapply while registration is open; your website account and points remain unaffected.', cancelTeamHelp:'Captains must transfer captaincy or disband the team before withdrawing their own pre-registration.', cancelLeavesTeam:'You have not successfully registered. Withdrawing will also remove you from your current team and cancel related join requests and attendance confirmation.', cancelConfirmWithTeam:'Withdraw your pre-registration and leave your current team at the same time? Your current-season eligibility, application version and attendance confirmation will become invalid; your website account and points will remain unaffected.', cancelButton:'Withdraw pre-registration', cancelConfirm:'Withdraw this season’s pre-registration? Your eligibility and previous application version will no longer be valid. Your website account and points remain unaffected.', cancelSuccess:'Pre-registration withdrawn.', cancelledNotice:'Pre-registration has been withdrawn. If you plan to participate, submit a new application and complete verification while registration is open.', wechat:'WeChat ID', wechatHelp:'3–32 letters, digits, underscores or hyphens.', rank:'Current rank (optional)', rankChoose:'Select rank', rankHelp:'The website pre-registration, review and submission have no rank threshold and do not require a Saibao credential; leave blank if you prefer. A rank, if entered, is shown for recruitment and team coordination only.', rankNoGate:'No rank or Saibao proof is required here. Later registration on Saibao requires Diamond or above.', errRank:'Rank note must be at most 20 characters without @ or 8 consecutive digits.',
+  recruitProfileTitle:'Recruitment profile (optional)', recruitProfileCurrentEditScope:'Peak score and declaration can be updated here. Rank and main heroes come from your submitted pre-registration.', recruitProfileGameplayScope:'Update rank, main heroes, peak score and declaration. Rank and heroes are for current team coordination, eligible captain recruitment and committee review only; they do not affect eligibility.', recruitProfileReadOnly:'Recruitment details cannot be changed at the current registration stage.', recruitProfileLegacyCorrection:'Older rank or hero names include characters no longer allowed, such as angle brackets. Review the displayed text and correct it before saving.', recruitProfileNoValue:'Not provided', recruitDraftConflict:'Saved details changed or need correction. They cannot be overwritten directly. Review the saved version and copy your unsaved entries below if needed.', recruitSavedPreview:'Review saved details', recruitSavedUnavailable:'The saved version is unavailable. Your unsaved entries below can be copied or discarded.', recruitDiscard:'Discard unsaved draft', recruitDiscardConfirm:'Discard only the unsaved recruitment draft on this page? Your pre-registration and previously saved details will not change.', recruitDiscarded:'Unsaved draft discarded.', recruitProfileHelp:'Only you, eligible captains who have not successfully registered (while you are ungrouped), and the Organising Committee may view your declaration and peak score. Do not enter legal names, university IDs, document numbers or other sensitive information.', peakScore:'Peak score (optional)', declaration:'Participation declaration (optional)', declarationHelp:'Up to 200 characters. Leaving it blank does not affect eligibility.', saveRecruitProfile:'Save recruitment profile', recruitProfileSaved:'Recruitment profile saved.', recruitDraftUnsaved:'Pre-registration was submitted, but the optional recruitment profile was not saved. Your entries are retained on this page; retry saving or copy them before refreshing or leaving.', appliedWithRecruitProfile:'Pre-registration and the optional recruitment profile were saved. Awaiting verification.', appliedRecruitPending:'Pre-registration was submitted and awaits verification; the optional recruitment profile was not saved. Retry below.', invalidRecruitProfile:'Peak score must be a whole number from 0 to 9999. Declaration: up to 200 characters, no angle brackets, @, eight consecutive digits or control characters.', cancelTitle:'Withdraw pre-registration', cancelHelp:'Withdrawal invalidates your eligibility for this season. You may reapply while registration is open; your website account and points remain unaffected.', cancelTeamHelp:'Captains must transfer captaincy or disband the team before withdrawing their own pre-registration.', cancelLeavesTeam:'You have not successfully registered. Withdrawing will also remove you from your current team and cancel related join requests and attendance confirmation.', cancelConfirmWithTeam:'Withdraw your pre-registration and leave your current team at the same time? Your current-season eligibility, application version and attendance confirmation will become invalid; your website account and points will remain unaffected.', cancelButton:'Withdraw pre-registration', cancelConfirm:'Withdraw this season’s pre-registration? Your eligibility and previous application version will no longer be valid. Your website account and points remain unaffected.', cancelSuccess:'Pre-registration withdrawn.', cancelledNotice:'Pre-registration has been withdrawn. If you plan to participate, submit a new application and complete verification while registration is open.', wechat:'WeChat ID', wechatHelp:'3–32 letters, digits, underscores or hyphens.', rank:'Current rank (optional)', rankChoose:'Select rank', rankHelp:'The website pre-registration, review and submission have no rank threshold and do not require a Saibao credential; leave blank if you prefer. A rank, if entered, is shown for recruitment and team coordination only.', rankNoGate:'No rank or Saibao proof is required here. Later registration on Saibao requires Diamond or above.', errRank:'Rank note must be at most 20 characters without angle brackets, @ or 8 consecutive digits.',
   primary:'Primary lane', primaryChoose:'Select primary lane', secondary:'Secondary lane', secondaryNone:'None',
   heroesLegend:'Main heroes (optional, up to 3)', heroGroup:'Hero {n}', heroName:'Hero name', heroPower:'Hero power',
   consentPics:'I have read and agree to the current Personal Information Collection Statement (version: {version}).',
@@ -149,7 +150,7 @@ const TEXT={
   errUid:'Student number must be exactly 10 digits.', errDates:'The study period start cannot be after its end.',
   errAlias:'In-game name must be 1–40 characters without @ or 8 consecutive digits.',
   errWechat:'WeChat ID must be 3–32 letters, digits, underscores or hyphens.',
-  errHeroName:'Hero name must be 1–22 characters without @ or 8 consecutive digits.',
+  errHeroName:'Hero name must be 1–22 characters without angle brackets, @ or 8 consecutive digits.',
   errHeroPower:'Hero power must be a whole number from 0 to 999999.',
   pendingTitle:'Application under review', pendingCardApprovedTitle:'Card verified · Eligibility review pending', pendingCardApprovedHint:'The student card for this application has passed manual verification. The Organising Committee still needs to complete eligibility review or confirm its synchronisation. No new upload or pre-registration is needed.', pendingQualificationRefresh:'Refresh eligibility status', pendingUploadTitle:'Student card upload required', pendingUploadHint:'Upload your own valid student card for the current application below. Once uploaded, wait for manual review without uploading again.', pendingUnavailableTitle:'Waiting for status verification', pendingUnavailableHint:'The current card status cannot be verified. Recheck it rather than upload again.', pendingReturnedTitle:'Student card returned', pendingReturnedHint:'See the reason below and submit a new pre-registration version.', pendingTaskTitle:'Student card submission incomplete', pendingTaskHint:'Check the upload status below and follow the instructions.', pendingBody:'Reviewers check your student status and game details. You do not need to resubmit while waiting; if corrections are needed the application is returned and shown here.',
   pendingNext:'Next: once approved, this page shows the team lobby, attendance commitment and final registration.',
@@ -314,7 +315,7 @@ const CARD_TEXT={
 };
 
 let lang='zh',season=null,application=null,lobby=null,review=null,teamContacts=null,loading=true,expired=false,busy=false,seq=0;
-let recruitProfile=null,pendingRecruitDraft=null;
+let recruitProfile=null,pendingRecruitDraft=null,recruitmentReadContract=null;
 let joinFeedback=new Map(),joinDirectoryNotice=null;
 let cardPreview=null,cardPreviewEpoch=0,cardPreviewController=null,cardDraft=null;
 let silentBaseline=null,checkPending=false,lastCheck=0,updatePending=false,formDirty=false;
@@ -380,7 +381,7 @@ function discardPrivateState({keepTerminal=false}={}){
  else closedReceipt=null;
  clearCardPreview();cardDraft=null;silentBaseline=null;updatePending=false;formDirty=false;paintUpdateBanner();
  weeklyAvailability.reset();weeklyAnchorApplied=false;
- identityEpoch++;activeSession=null;application=null;lobby=null;review=null;teamContacts=null;recruitProfile=null;pendingRecruitDraft=null;cardStatus=null;joinFeedback.clear();joinDirectoryNotice=null;
+ identityEpoch++;activeSession=null;application=null;lobby=null;review=null;teamContacts=null;recruitProfile=null;pendingRecruitDraft=null;recruitmentReadContract=null;cardStatus=null;joinFeedback.clear();joinDirectoryNotice=null;
  retryUpload=null;cardNotice=null;cardBusy=false;cardEnabled=true;cardStatusError=false;cardStatusIssue=null;cardStatusChecking=false;forceReapply=false;busy=false;setNotice('');
  for(const dialog of document.querySelectorAll('dialog.rc-pics')){dialog.close();dialog.remove();}
 }
@@ -427,7 +428,7 @@ async function rpc(name,args,options={}){
   const match=raw.match(/[a-z]+(?:_[a-z]+)+/);
   const code=match?match[0]:'http';
   if(response.status===403&&!['cancel_stale','cancel_unavailable','cancel_team_unavailable','recruitment_profile_stale'].includes(code))throw {code:'permission_denied',status:403};
-  throw {code,status:response.status};
+  throw {code,status:response.status,...(data?.code==='PGRST202'?{providerCode:'PGRST202'}:{})};
  }
  if(context)assertCurrentIdentity(context);
  return data;
@@ -469,8 +470,8 @@ async function load(options={}){
   if(!objectRecord(next)||!['not_started','returned','pending','approved'].includes(next.state)||!Number.isSafeInteger(next.version)||next.version<0)throw {code:'invalid_response'};
   application=next;updateRegistrationChrome('authenticated');if(cardDraft&&(!isCurrentIdentity(cardDraft.context)||cardDraft.version!==next.version||next.state!=='pending'||next.cancelled===true))cardDraft=null;if(pendingRecruitDraft&&(!isCurrentIdentity(pendingRecruitDraft.context)||next.cancelled===true||pendingRecruitDraft.appVersion!==next.version))pendingRecruitDraft=null;
   if(!season.archived&&['pending','approved','returned'].includes(next.state)&&next.cancelled!==true&&(typeof next.can_cancel==='boolean'||next.recruitment_profile_enabled===true)){
-   try{const profile=await rpc('pkc_spring_recruitment_profile_v1',{p_action:'read',p_payload:{}},{noCache:true});if(epoch!==loadEpoch)return;if(validRecruitProfile(profile)){recruitProfile=profile;if(pendingRecruitDraft&&isCurrentIdentity(pendingRecruitDraft.context)&&pendingRecruitDraft.appVersion===next.version&&profile.peak_score===pendingRecruitDraft.peak&&profile.declaration===pendingRecruitDraft.text)pendingRecruitDraft=null;}}
-   catch(error){if(epoch!==loadEpoch)return;if(error.code==='login_required')throw error;recruitProfile=null;}
+   try{const profile=await readRecruitmentProfile(rpc,next.version,recruitmentReadContract==='v2'?'v2':null);if(epoch!==loadEpoch)return;recruitmentReadContract=profile.contract;if(profile.enabled){recruitProfile=profile;if(pendingRecruitDraft&&isCurrentIdentity(pendingRecruitDraft.context)&&pendingRecruitDraft.appVersion===next.version&&profile.peak_score===pendingRecruitDraft.peak&&profile.declaration===pendingRecruitDraft.text)pendingRecruitDraft=null;}}
+   catch(error){if(epoch!==loadEpoch)return;if(error.code==='login_required')throw error;if(error.recruitmentContract==='v2')recruitmentReadContract='v2';recruitProfile=null;}
   }
   if(retryUpload&&(retryUpload.account!==activeSession.user.id||retryUpload.version!==application.version)){retryUpload=null;cardNotice=null;}
   let confirmedTeamRole=null;
@@ -1008,7 +1009,7 @@ function applicationForm(){
   for(const hero of heroes){
    const heroValue=hero.name.value.trim(),powerValue=hero.power.value.trim();
    if(!heroValue&&powerValue==='')continue;
-   if(!heroValue||heroValue.length>22||/\d{8}|@|[\x00-\x1f\x7f]/.test(heroValue))fail(hero.name,t('errHeroName'));
+   if(!heroValue||heroValue.length>22||/\d{8}|[<>@]|[\x00-\x1f\x7f]/.test(heroValue))fail(hero.name,t('errHeroName'));
    const powerNumber=Number(powerValue);
    if(powerValue===''||!Number.isInteger(powerNumber)||powerNumber<0||powerNumber>999999)fail(hero.power,t('errHeroPower'));
    if(heroValue&&powerValue!==''&&!hero.name.validationMessage&&!hero.power.validationMessage)heroList.push({name:heroValue,power:Number(powerValue)});
@@ -1018,7 +1019,7 @@ function applicationForm(){
   if(/[0-9]{8}|@|[\x00-\x1f\x7f]/.test(alias.value.trim()))fail(alias,t('errAlias'));
   if(!/^[a-zA-Z0-9_-]{3,32}$/.test(wechat.value))fail(wechat,t('errWechat'));
   const rankValue=rank.value.trim();
-  if(rankValue&&(rankValue.length>20||/\d{8}|@|[\x00-\x1f\x7f]/.test(rankValue)))fail(rank,t('errRank'));
+  if(rankValue&&!validRecruitmentRank(rankValue))fail(rank,t('errRank'));
   if(from.value&&to.value&&from.value>to.value)fail(to,t('errDates'));
   const peak=optionalRecruit&&peakScore.value.trim()!==''?Number(peakScore.value):null,text=optionalRecruit?declaration.value.trim():'';
   if(optionalRecruit&&(!validPeak(peak)||!validDeclaration(text))){fail(!validPeak(peak)?peakScore:declaration,t('invalidRecruitProfile'));}
@@ -1043,15 +1044,21 @@ function applicationForm(){
 
 const validPeak=value=>value===null||Number.isSafeInteger(value)&&value>=0&&value<=9999;
 const validDeclaration=value=>typeof value==='string'&&[...value].length<=200&&!/[<>@\u0000-\u001f\u007f]|\d{8}/.test(value);
-const validRecruitProfile=(value,expectedVersion=application?.version)=>objectRecord(value)&&value.enabled===true&&typeof value.can_edit==='boolean'&&Number.isSafeInteger(value.revision)&&value.revision>=0&&value.application_version===expectedVersion&&validPeak(value.peak_score)&&validDeclaration(value.declaration);
 async function saveRecruitDraft(draft){
  assertCurrentIdentity(draft.context);
- const profile=await rpc('pkc_spring_recruitment_profile_v1',{p_action:'read',p_payload:{}},{noCache:true});
- if(!validRecruitProfile(profile,draft.appVersion)||profile.can_edit!==true)throw {code:'invalid_response'};
+ let profile;
+ try{profile=await readRecruitmentProfile(rpc,draft.appVersion,recruitmentReadContract==='v2'?'v2':null);}
+ catch(error){assertCurrentIdentity(draft.context);if(error.recruitmentContract==='v2')recruitmentReadContract='v2';throw error;}
+ assertCurrentIdentity(draft.context);recruitmentReadContract=profile.contract;
+ if(!profile.enabled||profile.can_edit!==true)throw {code:'recruitment_profile_stale'};
  if(profile.peak_score===draft.peak&&profile.declaration===draft.text)return profile;
- const receipt=await rpc('pkc_spring_recruitment_profile_v1',{p_action:'save',p_payload:{application_version:draft.appVersion,revision:profile.revision,peak_score:draft.peak,declaration:draft.text}},{noCache:true});
- if(!validRecruitProfile(receipt,draft.appVersion)||receipt.revision<=profile.revision||receipt.peak_score!==draft.peak||receipt.declaration!==draft.text)throw {code:'invalid_response'};
- return receipt;
+ // A freshly submitted application has revision zero. A concurrent v2 edit
+ // is not permission to rebase an unsaved initial draft; keep it for review.
+ if(profile.contract==='v2'&&profile.revision!==0)throw {code:'recruitment_profile_stale'};
+ const values={peak_score:draft.peak,declaration:draft.text,...(profile.contract==='v2'?{rank:profile.rank,heroes:profile.heroes}:{})};
+ const payload=recruitmentPayload(profile,values);
+ const receipt=await rpc('pkc_spring_recruitment_profile_'+profile.contract,{p_action:'save',p_payload:payload},{noCache:true});
+ return recruitmentReceipt(profile,payload,receipt);
 }
 const pendingDraftForApplication=()=>pendingRecruitDraft&&application&&isCurrentIdentity(pendingRecruitDraft.context)&&pendingRecruitDraft.appVersion===application.version&&!application.cancelled&&!season?.archived&&review?.state!=='accepted'?pendingRecruitDraft:null;
 function pendingRecruitPanel(){
@@ -1060,8 +1067,25 @@ function pendingRecruitPanel(){
  const form=h('form',{'aria-label':t('recruitProfileTitle')});
  const peak=h('input',{type:'number',min:0,max:9999,step:1,inputmode:'numeric',value:draft.peak??''});
  const declaration=h('textarea',{rows:3,maxlength:200,value:draft.text});
- const allowed=()=>pendingDraftForApplication()===draft&&!season.archived&&typeof application.can_cancel==='boolean';
- form.append(fieldWrap(t('peakScore'),peak),fieldWrap(t('declaration'),declaration,t('declarationHelp')),h('div',{class:'rc-actions'},h('button',{class:'btn',type:'submit',disabled:!allowed()||busy},t('saveRecruitProfile'))));
+ const modern=recruitmentReadContract==='v2';
+ const editableModern=()=>recruitProfile?.can_edit===true&&recruitProfile.revision===0&&validRecruitmentRank(recruitProfile.rank)&&validRecruitmentHeroes(recruitProfile.heroes);
+ const allowed=()=>pendingDraftForApplication()===draft&&!season.archived&&typeof application.can_cancel==='boolean'&&(!modern||editableModern());
+ if(modern){
+  if(!editableModern())panel.append(h('p',{class:'rc-notice warn',role:'status'},t('recruitDraftConflict')));
+  const saved=h('details',{class:'rc-sub'},h('summary',{},t('recruitSavedPreview')));
+  if(recruitProfile?.enabled){
+   const value=x=>x===null||x===''?t('recruitProfileNoValue'):String(x);
+   saved.append(h('dl',{class:'rc-list'},h('dt',{},t('rank')),h('dd',{},value(recruitProfile.rank)),h('dt',{},t('heroesLegend')),h('dd',{},recruitProfile.heroes.length?recruitProfile.heroes.map(x=>x.name+' · '+x.power).join(' / '):t('recruitProfileNoValue')),h('dt',{},t('peakScore')),h('dd',{},value(recruitProfile.peak_score)),h('dt',{},t('declaration')),h('dd',{},value(recruitProfile.declaration))));
+  }else saved.append(h('p',{class:'muted'},t('recruitSavedUnavailable')));
+  panel.append(saved);
+ }
+ const discard=h('button',{class:'btn ghost',type:'button',disabled:busy,onclick:()=>{
+  if(busy||!panel.isConnected||pendingDraftForApplication()!==draft||!confirm(t('recruitDiscardConfirm'))||pendingDraftForApplication()!==draft)return;
+  pendingRecruitDraft=null;
+  const next=recruitProfilePanel();if(next)panel.replaceWith(next);else panel.remove();
+  setNotice(t('recruitDiscarded'),'success');
+ }},t('recruitDiscard'));
+ form.append(fieldWrap(t('peakScore'),peak),fieldWrap(t('declaration'),declaration,t('declarationHelp')),h('div',{class:'rc-actions'},h('button',{class:'btn',type:'submit',disabled:!allowed()||busy},t('saveRecruitProfile')),discard));
  for(const input of [peak,declaration])input.addEventListener('input',()=>{input.setCustomValidity('');const p=peak.value.trim()===''?null:Number(peak.value),text=declaration.value.trim();if(validPeak(p)&&validDeclaration(text)){draft.peak=p;draft.text=text;}});
  form.addEventListener('submit',event=>{event.preventDefault();const p=peak.value.trim()===''?null:Number(peak.value),text=declaration.value.trim();if(!validPeak(p)||!validDeclaration(text)){const el=!validPeak(p)?peak:declaration;el.setCustomValidity(t('invalidRecruitProfile'));el.reportValidity();return;}if(!form.reportValidity()||!form.isConnected||!allowed())return;draft.peak=p;draft.text=text;
   perform(async()=>{const receipt=await saveRecruitDraft(draft);if(pendingRecruitDraft===draft&&isCurrentIdentity(draft.context))pendingRecruitDraft=null;return receipt;},t('recruitProfileSaved'),allowed);
@@ -1071,24 +1095,61 @@ function pendingRecruitPanel(){
 const canEditRecruitProfile=()=>matchesSeasonScope(season,LEGACY_SCOPE)&&!season.archived&&recruitProfile?.can_edit===true&&application?.cancelled!==true&&review?.state!=='accepted';
 function recruitProfilePanel(){
  if(pendingDraftForApplication())return pendingRecruitPanel();
- if(!recruitProfile||review?.state==='accepted'||!canEditRecruitProfile())return null;
- const profile=recruitProfile,appVersion=application.version,context=identityContext();
+ if(!recruitProfile||review?.state==='accepted')return null;
+ const profile=recruitProfile,appVersion=application.version,context=identityContext(),extended=profile.contract==='v2';
+ const panel=h('section',{class:'card',id:'recruitment-profile'},h('h2',{},t('recruitProfileTitle')));
+ if(!canEditRecruitProfile()){
+  if(!extended)return null;
+  const value=x=>x===null||x===''?t('recruitProfileNoValue'):String(x);
+  panel.append(h('p',{class:'rc-notice',role:'status'},t('recruitProfileReadOnly')),
+   h('dl',{class:'rc-list'},
+    h('dt',{},t('rank')),h('dd',{},value(profile.rank)),
+    h('dt',{},t('heroesLegend')),h('dd',{},profile.heroes.length?profile.heroes.map(x=>x.name+' · '+x.power).join(' / '):t('recruitProfileNoValue')),
+    h('dt',{},t('peakScore')),h('dd',{},value(profile.peak_score)),
+    h('dt',{},t('declaration')),h('dd',{},value(profile.declaration))));
+  return panel;
+ }
  const form=h('form',{'aria-label':t('recruitProfileTitle'),class:'rc-sub'});
  const score=h('input',{type:'number',min:0,max:9999,step:1,inputmode:'numeric',value:profile.peak_score??''});
- const declaration=h('textarea',{rows:4,maxlength:200,value:profile.declaration});
+ const declaration=h('textarea',{rows:3,maxlength:200,value:profile.declaration});
  const button=h('button',{type:'submit',class:'btn ghost',disabled:busy},t('saveRecruitProfile'));
- form.append(h('p',{class:'muted'},t('recruitProfileCurrentEditScope')),h('p',{class:'muted'},t('recruitProfileHelp')),fieldWrap(t('peakScore'),score),fieldWrap(t('declaration'),declaration,t('declarationHelp')),h('div',{class:'rc-actions'},button));
- const controls=[score,declaration];
- form.captureLanguageDraft=()=>({context,appVersion,revision:profile.revision,values:controls.map(el=>el.value)});
- form.restoreLanguageDraft=draft=>{if(isCurrentIdentity(draft.context)&&draft.appVersion===appVersion&&draft.revision===profile.revision)controls.forEach((el,index)=>el.value=draft.values[index]);};
+ form.append(h('p',{class:'muted'},extended?t('recruitProfileGameplayScope'):t('recruitProfileCurrentEditScope')),h('p',{class:'muted'},t('recruitProfileHelp')));
+ const controls=[score,declaration],heroes=[];
+ let rank=null;
+ if(extended){
+  if(!validRecruitmentRank(profile.rank)||!validRecruitmentHeroes(profile.heroes))form.append(h('p',{class:'rc-notice warn',role:'status'},t('recruitProfileLegacyCorrection')));
+  rank=h('input',{type:'text',maxlength:20,autocomplete:'off',value:profile.rank});controls.push(rank);
+  form.append(fieldWrap(t('rank'),rank,t('rankHelp')),h('h3',{},t('heroesLegend')));
+  for(let index=0;index<3;index++){
+   const value=profile.heroes[index]||{},name=h('input',{type:'text',maxlength:22,value:value.name??''}),power=h('input',{type:'number',min:0,max:999999,step:1,inputmode:'numeric',value:value.power??''});
+   heroes.push({name,power});controls.push(name,power);
+   form.append(h('fieldset',{class:'rc-hero'},h('legend',{},t('heroGroup',{n:index+1})),h('div',{class:'rc-row'},fieldWrap(t('heroName'),name),fieldWrap(t('heroPower'),power))));
+  }
+ }
+ form.append(fieldWrap(t('peakScore'),score),fieldWrap(t('declaration'),declaration,t('declarationHelp')),h('div',{class:'rc-actions'},button));
+ form.captureLanguageDraft=()=>({context,appVersion,contract:profile.contract,revision:profile.revision,values:controls.map(el=>el.value)});
+ form.restoreLanguageDraft=draft=>{if(isCurrentIdentity(draft.context)&&draft.appVersion===appVersion&&draft.contract===profile.contract&&draft.revision===profile.revision&&draft.values?.length===controls.length)controls.forEach((el,index)=>el.value=draft.values[index]);};
  for(const input of controls)input.addEventListener('input',()=>input.setCustomValidity(''));
  form.addEventListener('submit',event=>{event.preventDefault();
   const peak=score.value.trim()===''?null:Number(score.value),text=declaration.value.trim();
-  if(!validPeak(peak)||!validDeclaration(text)){const input=!validPeak(peak)?score:declaration;input.setCustomValidity(t('invalidRecruitProfile'));input.reportValidity();return;}
-  if(!form.reportValidity()||!form.isConnected||!isCurrentIdentity(context)||application.version!==appVersion||recruitProfile?.revision!==profile.revision)return;
-  perform(()=>rpc('pkc_spring_recruitment_profile_v1',{p_action:'save',p_payload:{application_version:appVersion,revision:profile.revision,peak_score:peak,declaration:text}},{noCache:true}),t('recruitProfileSaved'),canEditRecruitProfile);
+  const fail=(el,message)=>{el.setCustomValidity(message);el.reportValidity();};
+  if(!validPeak(peak)||!validDeclaration(text)){fail(!validPeak(peak)?score:declaration,t('invalidRecruitProfile'));return;}
+  const values={peak_score:peak,declaration:text};
+  if(extended){
+   values.rank=rank.value.trim();values.heroes=[];
+   if(!validRecruitmentRank(values.rank)){fail(rank,t('recruitProfileLegacyCorrection'));return;}
+   for(const hero of heroes){
+    const name=hero.name.value.trim(),raw=hero.power.value.trim();if(!name&&raw==='')continue;
+    if(!name||!validRecruitmentHeroes([{name,power:0}])){fail(hero.name,t('errHeroName')+' '+t('recruitProfileLegacyCorrection'));return;}
+    if(raw===''||!validRecruitmentHeroes([{name,power:Number(raw)}])){fail(hero.power,t('errHeroPower'));return;}
+    values.heroes.push({name,power:Number(raw)});
+   }
+  }
+  if(!form.reportValidity()||!form.isConnected||!isCurrentIdentity(context)||application.version!==appVersion||recruitProfile?.revision!==profile.revision||recruitProfile?.contract!==profile.contract)return;
+  const payload=recruitmentPayload(profile,values);
+  perform(async()=>{const result=await rpc('pkc_spring_recruitment_profile_'+profile.contract,{p_action:'save',p_payload:payload},{noCache:true});return extended?recruitmentReceipt(profile,payload,result):result;},t('recruitProfileSaved'),canEditRecruitProfile);
  });
- return h('section',{class:'card',id:'recruitment-profile'},h('h2',{},t('recruitProfileTitle')),form);
+ panel.append(form);return panel;
 }
 const canWithdrawApplication=()=>matchesSeasonScope(season,LEGACY_SCOPE)&&!season.archived&&application?.can_cancel===true&&application.cancelled!==true&&review?.state!=='accepted'&&typeof application.cancel_leaves_team==='boolean'&&(application.cancel_leaves_team===true?typeof application.cancel_membership==='string'&&application.cancel_membership.length>0:application.cancel_membership===null&&!lobby?.own);
 function cancellationPanel(){
@@ -1648,9 +1709,19 @@ function replaceContactProjection(next){
  teamContacts=fresh;const old=document.getElementById('team-contacts'),panel=teamContactsPanel();
  if(old){if(panel)old.replaceWith(panel);else old.remove();}else if(panel){const heading=document.querySelector('#registration-stage-2 #team-roster')||document.querySelector('#team-card .rc-team-head');if(heading)heading.after(panel);else document.querySelector('#accepted-card')?.append(panel);}
 }
+function suspendRecruitmentEditor(remove=false){
+ if(recruitmentReadContract!=='v2')return;
+ const editor=document.getElementById('recruitment-profile');
+ if(remove){recruitProfile=null;editor?.remove();return;}
+ if(!recruitProfile?.can_edit)return;
+ recruitProfile={...recruitProfile,can_edit:false};
+ if(editor){for(const control of editor.querySelectorAll('input,textarea,button,select'))control.disabled=true;editor.prepend(h('p',{class:'rc-notice warn',role:'status'},t('recruitProfileReadOnly')));}
+}
 function suppressClosedRecruitment(nextSeason){
  // Only confirmed public closure/full-capacity is authoritative here. A transport
  // failure is not a policy change. Keep assigned teammate contacts separate.
+ if(nextSeason.archived===true)suspendRecruitmentEditor(true);
+ else if(nextSeason.registration_open===false||nextSeason.full===true)suspendRecruitmentEditor();
  if(application?.state!=='approved'||!(nextSeason.registration_open===false||nextSeason.full===true)||!registrationOpen())return;
  season={...season,registration_open:false,...(nextSeason.full===true?{full:true}:{})};
  if(lobby){const own=lobby.own;lobby={teams:lobby.teams.map(team=>({name:team.name})),free_players:[],requests:[],own:own?{team:own.team,name:own.name,revision:own.revision,captain:own.captain,lanes:own.lanes}:null};}
@@ -1679,7 +1750,7 @@ async function silentCheck({force=false}={}){
   if(!current())return;if(!matchesSeasonScope(nextSeason,LEGACY_SCOPE)||!objectRecord(nextApp)||!['not_started','returned','pending','approved'].includes(nextApp.state)||!Number.isSafeInteger(nextApp.version))return;
   suppressClosedRecruitment(nextSeason);
   // An explicitly changed application boundary is sufficient to notify and to revoke stale private projections.
-  if(nextApp.version!==application.version||nextApp.state!==application.state||nextApp.cancelled!==application.cancelled||nextSeason.archived!==season.archived){suppressRevokedProjection(nextApp,null,null,null);if(!updatePending){updatePending=true;paintUpdateBanner();}return;}
+  if(nextApp.version!==application.version||nextApp.state!==application.state||nextApp.cancelled!==application.cancelled||nextSeason.archived!==season.archived){suspendRecruitmentEditor(nextApp.version!==application.version||nextApp.cancelled===true||nextSeason.archived===true);suppressRevokedProjection(nextApp,null,null,null);if(!updatePending){updatePending=true;paintUpdateBanner();}return;}
   let nextCard=null,nextLobby=null,nextReview=null,nextContacts=null,nextRecruit=null,nextWeekly=null;
   if(nextApp.state==='pending'){
    try{
@@ -1690,7 +1761,10 @@ async function silentCheck({force=false}={}){
     if(!current())return;
     if(error.code==='login_required')throw error;
     if([403,409,410].includes(error.status)){failCardStatus(error);paintCardOnly();if(!updatePending){updatePending=true;paintUpdateBanner();}}
-    return; // background transport failure never clears confirmed status or draft
+    // A private card transport failure does not authorize a stale gameplay edit.
+    // Keep its last confirmed display/draft, but independently check a known v2 profile.
+    if(recruitmentReadContract!=='v2')return;
+    nextCard=cardStatus;
    }
   }
   if(!current())return;
@@ -1767,7 +1841,19 @@ async function silentCheck({force=false}={}){
    }
   }
   if(!current())return;
-  if(!nextSeason.archived&&['pending','approved','returned'].includes(nextApp.state)&&nextApp.cancelled!==true&&(typeof nextApp.can_cancel==='boolean'||nextApp.recruitment_profile_enabled===true))try{const x=await rpc('pkc_spring_recruitment_profile_v1',{p_action:'read',p_payload:{}},{noCache:true});if(validRecruitProfile(x,nextApp.version))nextRecruit=x;}catch(error){if(error.code==='login_required')throw error;if(recruitProfile!==null)return;}
+  if(!nextSeason.archived&&['pending','approved','returned'].includes(nextApp.state)&&nextApp.cancelled!==true&&(typeof nextApp.can_cancel==='boolean'||nextApp.recruitment_profile_enabled===true)){
+   const known=recruitmentReadContract;
+   try{const x=await readRecruitmentProfile(rpc,nextApp.version,known);if(!current())return;recruitmentReadContract=x.contract;if(x.enabled)nextRecruit=x;
+    if(known==='v2'&&(!x.enabled||recruitProfile?.can_edit===true&&!x.can_edit)){
+     // An authoritative boundary stops edits immediately without reloading other forms.
+     suspendRecruitmentEditor(!x.enabled);if(x.enabled)recruitProfile=x;
+     if(!updatePending){updatePending=true;paintUpdateBanner();}
+    }
+   }catch(error){if(!current())return;if(error.code==='login_required')throw error;if(error.recruitmentContract==='v2')recruitmentReadContract='v2';
+    if(recruitmentReadContract==='v2'&&[403,404].includes(error.status)){suspendRecruitmentEditor(true);if(!updatePending){updatePending=true;paintUpdateBanner();}}
+    else if(recruitProfile!==null)return;
+   }
+  }
   if(!current())return;
   const fresh=fingerprint([nextSeason,nextApp,nextCard,nextLobby,nextReview,nextContacts,nextRecruit,nextWeekly]);
   if(fresh!==silentBaseline){suppressRevokedProjection(nextApp,nextReview,nextLobby,nextCard);if(!updatePending){updatePending=true;paintUpdateBanner();}}
