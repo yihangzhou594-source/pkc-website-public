@@ -226,3 +226,65 @@ test('notification poll projection treats collecting staff polls as informationa
   await poll('player',{...vote,choices:[]});assert.equal((await notices('player')).length,0);
  }finally{globalThis.fetch=oldFetch;}
 });
+
+test('student poll context constrains a shared session without becoming an authorization credential',async()=>{
+ const {DB,env,run,poll}=await setup();
+ await poll('ref',opening);
+ const {digest}=await import('./common.mjs');
+ const {default:worker}=await import('./worker.mjs');
+ const origin='https://oa.pkc.example.invalid',path='/api/event/availability',header='X-PKC-Poll-Context';
+ const key='d'.repeat(64),sessions={};let reads=0;
+ Object.assign(env,{OA_MAIN_PUBLIC_KEY:'LOCAL_ONLY_PUBLISHABLE_KEY',OA_EVENT_CONTROL:key});
+ for(const actor of ['alpha','player','ref','outsider']){
+  const raw=(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-','');
+  sessions[actor]=raw;
+  run('UPDATE sessions SET hash=?,created_at=?,expires_at=? WHERE person_id=?',await digest(raw),new Date().toISOString(),new Date(Date.now()+840000).toISOString(),actor);
+ }
+ const call=(person,context,body,route=path,from=origin)=>{
+  const headers={Origin:from,'Content-Type':'application/json'};
+  if(person)headers.Cookie='__Host-pkc_oa='+sessions[person];
+  if(context!==undefined)headers[header]=context;
+  return worker.fetch(new Request(origin+route,{headers,method:body?'POST':'GET',...(body?{body:JSON.stringify(body)}:{})}),env);
+ };
+ const getTag=async person=>{
+  const result=await call(person,undefined,undefined,'/api/dashboard');assert.equal(result.status,200);
+  return (await result.json()).pollContext;
+ };
+ const old=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(new URL(url).origin,'https://example-project.supabase.invalid');
+  assert.equal(options.headers['x-pkc-control'],key);assert.equal(JSON.parse(options.body).p_action,'read');reads++;
+  return Response.json({id:'2027-spring',rules:'preview',registration_enabled:false,registration_open:false,intake_ready:false,
+   archived:false,schedule_public:false,revision:1,capacity:20,announcement:'',closes_at:'2027-01-24T04:00:00Z',team_ids:teams.map(t=>t.slice(9))});
+ };
+ try{
+  const tag=await getTag('alpha'),another=await getTag('player'),payload={...vote,requires_poll_context:true};
+  assert.match(tag,/^[a-f0-9]{64}$/);assert.notEqual(tag,another);assert.equal(await getTag('ref'),undefined);
+  assert.equal((await call(null,tag,payload)).status,401);
+  assert.equal((await call('alpha',tag,payload,path,'https://unrelated.example')).status,403);
+  const before=reads;
+  for(const [person,expected] of [['alpha',''],['alpha','bad'],['alpha',another],['ref',tag],['player',tag]]){
+   for(const data of [undefined,payload]){
+    const res=await call(person,expected,data);assert.equal(res.status,412);
+    assert.deepEqual(await res.json(),{error:'poll_context_changed'});assert(!res.headers.has('X-PKC-Poll-Checked'));
+   }
+  }
+  assert.equal((await call('alpha',undefined,payload)).status,412);
+  assert.equal((await call('alpha',tag,vote)).status,412);
+  assert.equal(reads,before,'reject mismatches before asking the event service');
+  assert.equal(DB.native.prepare('SELECT count(*) AS n FROM oa_event_replies').get().n,0);
+  const current=await call('alpha',tag);assert.equal(current.headers.get('X-PKC-Poll-Checked'),'1');assert.equal((await current.json()).length,1);
+  assert.equal((await call('outsider',await getTag('outsider'),payload)).ok,false);
+  assert.equal((await call('alpha',tag,{...payload,person_id:'player'})).status,400);
+  assert.equal((await call('alpha',tag,payload)).status,200);
+  assert.equal((await call('alpha',tag,payload)).status,409);
+  // Older callers still go through the original server ACL and version checks.
+  assert.equal((await call('player',undefined,vote)).status,200);
+  assert.equal((await call('player',undefined)).headers.get('X-PKC-Poll-Checked'),null);
+  await assert.rejects(poll('alpha',{...payload,reply_revision:1}),e=>e?.status===400);
+  run("UPDATE people SET version=version+1 WHERE id='alpha'");
+  assert.equal((await call('alpha',tag)).status,412);
+  assert.notEqual(await getTag('alpha'),tag);
+  assert.equal(DB.native.prepare('SELECT count(*) AS n FROM oa_event_replies').get().n,2);
+ }finally{globalThis.fetch=old;}
+});

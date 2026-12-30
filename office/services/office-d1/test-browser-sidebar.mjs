@@ -26,7 +26,7 @@ async function scenario(width,role,{dual=false,selectors=false,shortScroll=false
  const ctx=await browser.newContext({viewport:{width,height:shortScroll?500:900}});
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
  const baseRole=dual?'admin':role, initialRole=baseRole;
- const user={id:'syn-'+role,alias:dual?'合成双身份':'合成'+ROLE_LABELS[role],role:baseRole,enabled:true,dual, ...(dual?{active_identity:'admin'}:{})};
+ const user={id:'syn-'+role,alias:dual?'合成双身份':'合成'+ROLE_LABELS[role],role:baseRole,enabled:true,version:1,dual, ...(dual?{active_identity:'admin'}:{})};
  const doc={id:'synthetic-doc-1',title:'合成测试文书',kind:'duty',state:'draft',updated_at:'2027-01-19T04:00:00Z',version:1,body:{summary:'仅用于测试'}};
  const dashboard=()=>({user:{...user},predictionsEnabled:user.role==='chair'||dual,formalEnabled:false,teams:[],matches:[],documents:selectors?[doc]:[],people:[],invites:[]});
  await ctx.route('**/*',async route=>{
@@ -53,7 +53,9 @@ async function scenario(width,role,{dual=false,selectors=false,shortScroll=false
  const navClick=async label=>{if(width<=980)await openDrawer();await page.getByRole('navigation',{name:'工作台导航'}).getByRole('button',{name:label,exact:true}).click()};
  try{
   await page.goto(origin+'/');
-  await page.getByRole('heading',{name:new RegExp((initialRole==='chair'?'主席':initialRole==='admin'?'管理员':initialRole==='captain'?'队长':'队员')+'工作台')}).waitFor();
+  const player=['captain','member'].includes(initialRole);
+  await page.getByRole('heading',{name:player?'我的队伍':ROLE_LABELS[initialRole]+'工作台',exact:true}).waitFor();
+  if(player)assert.equal(await page.locator('.player-team-meta span').textContent(),ROLE_LABELS[initialRole]);
   const expected=ALLOWED[initialRole];
   const actual=await page.locator('#nav .nav-item').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')));
   assert.deepEqual(actual,expected,role+' menu');
@@ -184,7 +186,8 @@ async function scenario(width,role,{dual=false,selectors=false,shortScroll=false
    await page.getByRole('heading',{name:'内部报告',exact:true}).waitFor();
    if(width<=980)await openDrawer();
    await page.locator('.identity-switch').click();
-   await page.getByRole('heading',{name:'队长工作台',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'我的队伍',exact:true}).waitFor();
+   assert.equal(await page.locator('.player-team-meta span').textContent(),ROLE_LABELS.captain);
    assert.equal(await page.locator('#identity .nav-label').textContent(),'我的队伍');
    assert.equal(await page.locator('#nav [data-nav="staff-cases"]').count(),0,'revoked admin route falls back to home');
   }

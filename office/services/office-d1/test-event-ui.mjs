@@ -41,13 +41,13 @@ try {
      return route.fulfill({json:{closed:true,cleanup:'started'}});
     }
     if(url.pathname.startsWith('/api/')){
-     const values={'/api/session':{user,formalEnabled:false},'/api/dashboard':{user,formalEnabled:false,teams:[],matches:[],documents:[],people:[],invites:[]},
+     const values={'/api/session':{user,formalEnabled:false},'/api/dashboard':{user,pollContext:'a'.repeat(64),formalEnabled:false,teams:[],matches:[],documents:[],people:[],invites:[]},
       '/api/event/settings':state,'/api/event/availability':[role==='chair'?{...row,collecting:!pollClosed,closed:pollClosed,stats:{a:{total:2,counts:[1]},b:{total:0,counts:[0]}}}:row]};
      if(route.request().method()==='POST'){
       writes++;const data=route.request().postDataJSON();
-      if(role==='chair'){assert.equal(data.confirmed,true);if(url.pathname==='/api/event/availability'){assert.equal(data.action,'close');pollClosed=true;}}else assert.deepEqual(data.choices,[0]);
+      if(role==='chair'){assert.equal(data.confirmed,true);if(url.pathname==='/api/event/availability'){assert.equal(data.action,'close');pollClosed=true;}}else {assert.deepEqual(data.choices,[0]);assert.equal(data.reply_revision,0);return route.fulfill({json:{reply_revision:1}});}
      }
-     return route.fulfill({json:values[url.pathname]??{}});
+     return route.fulfill({headers:url.pathname==='/api/event/availability'?{'X-PKC-Poll-Checked':'1'}:{},json:values[url.pathname]??{}});
     }
     const file=url.pathname==='/'?'./public/index.html':url.pathname.endsWith('.png')?'../../site/hoks-logo-transparent.png':url.pathname.endsWith('.woff2')?'../../site'+url.pathname:'./public'+url.pathname;
     try{return await route.fulfill({body:await readFile(new URL(file,import.meta.url)),contentType:
@@ -73,7 +73,8 @@ try {
     if(out)await page.screenshot({path:join(out,'oa-captain-'+width+'.png'),fullPage:true});
     await page.getByRole('button',{name:'保存可赛时间',exact:true}).click();
    }
-   await page.getByRole('status').getByText('已保存。',{exact:true}).waitFor();
+   if(role==='chair')await page.getByRole('status').getByText('已保存。',{exact:true}).waitFor();
+   else await page.locator('.player-status[role=status]').filter({hasText:'已反馈，可在截止前修改。'}).waitFor();
    assert.equal(writes,1);
    if(role==='chair'){
     const settings=nav.getByRole('button',{name:'赛事设置',exact:true});

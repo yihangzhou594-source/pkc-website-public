@@ -85,7 +85,7 @@ try{
   await page.evaluate(()=>window.pkcLanguage.set('en'));await page.getByText('Formal ruling notice (open original page)',{exact:true}).waitFor();if(staff){await page.getByText('Match availability poll collecting responses',{exact:true}).waitFor();await page.getByText(/Reply deadline/).waitFor();}
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:path.join(output,'oa-'+width+'.png')});
-  assert.equal(reads,2);if(!staff){await page.goto(oa+'/?view=home');await page.getByRole('link',{name:'View weekly availability',exact:true}).waitFor();}
+  assert.equal(reads,2);if(!staff){await page.goto(oa+'/?view=home');const weekly=page.getByRole('link',{name:'Vote and submit team availability',exact:true});await weekly.waitFor();assert.equal(await weekly.getAttribute('href'),main+'/season2027/my-registration#weekly-availability');}
   await ctx.close();
  }
  console.log('Edge registration + dedicated main inbox + OA: no eager notifications on registration, Chinese/English 390/1280, mark-read retains task and navigation works.');

@@ -35,13 +35,28 @@ async function fill(uid){await page.getByLabel('官网 UID',{exact:false}).fill(
 try{
 const bootstrap=await worker.fetch(new Request(env.OA_PUBLIC_ORIGIN+'/api/auth/bootstrap',{method:'POST',headers:{Origin:env.OA_PUBLIC_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({alias:'主席测试',secret:env.OA_BOOTSTRAP_SECRET})}),env);
 const chairKey=(await bootstrap.clone().json()).loginKey;
+const captainHome=async()=>{
+ await page.getByRole('heading',{name:'我的队伍',exact:true}).waitFor();
+ const weekly=page.getByRole('link',{name:'填写并汇总可用时间',exact:true});
+ assert.equal(await weekly.getAttribute('href'),'https://pkc.example.invalid/season2027/my-registration#weekly-availability');
+ assert.equal(await page.getByRole('link',{name:'填写我的可用时间',exact:true}).count(),0);
+};
 const c=bootstrap.headers.get('set-cookie').split(';')[0];const inv=await worker.fetch(new Request(env.OA_PUBLIC_ORIGIN+'/api/invite',{method:'POST',headers:{Origin:env.OA_PUBLIC_ORIGIN,'Content-Type':'application/json',cookie:c},body:JSON.stringify({alias:'测试管理员',role:'admin',team_id:null})}),env);const token=(await inv.json()).token;
 let configRequests=0;
-await page.route('**/api/auth/main/config',async route=>{configRequests++;if(configRequests===1)return route.fulfill({status:503,json:{message:'synthetic temporary failure'}});return route.continue()});
+await page.route('**/api/auth/main/config',async route=>{configRequests++;if(configRequests===1||configRequests===3)return route.fulfill({status:503,json:{message:'synthetic temporary failure'}});return route.continue()});
 await page.goto(env.OA_PUBLIC_ORIGIN);
-await page.getByRole('button',{name:'重试加载官网登录',exact:true}).click();
+// A signed-out visit checks renewal before rendering login. Both reads can fail
+// independently. Require a separate deliberate retry for each without any login POST.
+const reconnect=page.getByRole('button',{name:'重新连接',exact:true});
+await reconnect.waitFor({timeout:6500});assert.equal(configRequests,1);
+assert.equal(await page.getByRole('button',{name:'重试加载官网登录',exact:true}).count(),0);
+await reconnect.click();
+const retryLogin=page.getByRole('button',{name:'重试加载官网登录',exact:true});
+await retryLogin.waitFor({timeout:6500});assert.equal(configRequests,3);
+assert.equal(requests.filter(path=>path==='/api/auth/main/login').length,0);
+await retryLogin.click();
 await page.getByRole('heading',{name:'官网账号登录',exact:true}).waitFor();
-assert.equal(configRequests,2,'one explicit retry loads a new config');
+assert.equal(configRequests,4,'each explicit retry loads its own fresh config');
 assert.equal(await page.getByRole('button',{name:'重试加载官网登录',exact:true}).count(),0);
 assert.equal(await page.locator('form[action="/api/auth/redeem"]').count(),0);
 const reset=page.getByRole('link',{name:'忘记密码？',exact:true});
@@ -89,20 +104,26 @@ for(const width of [360,1280]){
  }
 }
 await page.setViewportSize({width:390,height:844});
-await fill('3030000001');await page.getByRole('button',{name:'使用官网账号登录',exact:true}).click();await page.getByRole('heading',{name:'队长工作台',exact:true}).waitFor();
+await fill('3030000001');await page.getByRole('button',{name:'使用官网账号登录',exact:true}).click();await captainHome();
 assert(!requests.includes('/api/session'));await nav('文书中心');assert.equal(await btn('新建文书').count(),0);
-await sideClick('退出登录');await page.getByRole('heading',{name:'官网账号登录',exact:true}).waitFor();await fill('3030000002');await toggle.click();await page.getByRole('button',{name:'使用官网账号登录',exact:true}).click();await page.getByText('尚未确认本届报名成功，或管理员邀请码无效。请确认报名状态或联系主席。',{exact:true}).waitFor();
+await sideClick('退出登录');await page.getByRole('heading',{name:'官网账号登录',exact:true}).waitFor();await fill('3030000002');await toggle.click();await page.getByRole('button',{name:'使用官网账号登录',exact:true}).click();await page.getByText('尚未确认本届报名成功，或管理员邀请码无效。首次激活请在官网账号登录表单填写邀请码。',{exact:true}).waitFor();
 assert.equal(await password.getAttribute('type'),'password');
 assert.equal(await toggle.getAttribute('aria-pressed'),'false');
 assert.equal(await password.inputValue(),'');
-await fill('3030000002');await page.getByText('管理员邀请码（如有）',{exact:true}).click();await page.getByLabel('一次性管理员邀请码',{exact:false}).fill(token);await page.getByRole('button',{name:'使用官网账号登录',exact:true}).click();await page.getByRole('heading',{name:'管理员工作台',exact:true}).waitFor();
+await fill('3030000002');const invite=page.getByLabel('首次管理员激活：一次性邀请码（选填）',{exact:false});
+assert(await invite.isVisible());assert(!(await invite.evaluate(el=>el.required)));await invite.fill(token);await page.getByRole('button',{name:'使用官网账号登录',exact:true}).click();await page.getByRole('heading',{name:'管理员工作台',exact:true}).waitFor();
 assert.equal(await page.locator('.identity-switch').count(),0);
 assert.equal(await page.locator('.identity-note').count(),0);
 assert.equal(DB.native.prepare('select count(*) n from people').get().n,3);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 const ref=DB.native.prepare("select id from people where role='admin'").get();
 await localPost('/api/auth/main/login',{accessToken:auth(rival)});
 const game=await localPost('/api/match/save',{code:'D1',stage:'合成演练',round:2,best_of:3,team_a:'spring27:'+team,team_b:'spring27:'+rivalTeam,referee_id:ref.id,scheduled_at:new Date(Math.max(Date.now()+86400000,Date.parse('2027-03-03T11:00:00Z'))).toISOString()},c);
-await sideClick('退出登录');await page.getByLabel('登录密钥',{exact:false}).fill(chairKey);await btn('登录').click();await nav('账号与队伍');
+await sideClick('退出登录');await page.getByRole('heading',{name:'官网账号登录',exact:true}).waitFor();
+// Registration mode deliberately hides legacy key sign-in. Authenticate the synthetic
+// chair via the real loopback Worker endpoint and keep all grants and switches in the UI.
+assert.equal(await page.locator('form[action="/api/auth/login"]').count(),0);
+const chairLogin=await ctx.request.post(env.OA_PUBLIC_ORIGIN+'/api/auth/login',{headers:{Origin:env.OA_PUBLIC_ORIGIN},data:{key:chairKey}});
+assert.equal(chairLogin.status(),200);assert.equal((await chairLogin.json()).user.role,'chair');await page.reload();await nav('账号与队伍');
 assert.equal(await page.locator('form[action="/api/team"]').count(),0);
 const playerRow=page.locator('li',{hasText:'测试队长'});
 page.once('dialog',dialog=>dialog.accept());
@@ -110,7 +131,7 @@ await playerRow.getByRole('button',{name:'授予管理员身份',exact:true}).cl
 await page.getByText('管理员身份已授予，对方重新登录后可切换身份。',{exact:true}).waitFor();
 assert((await playerRow.textContent()).includes('已授予管理员身份'));
 assert.equal(DB.native.prepare('select count(*) n from oa_admin_grants').get().n,1);
-await sideClick('退出登录');await fill('3030000001');await btn('使用官网账号登录').click();await page.getByRole('heading',{name:'队长工作台',exact:true}).waitFor();
+await sideClick('退出登录');await fill('3030000001');await btn('使用官网账号登录').click();await captainHome();
 const cookieString=async()=>(await ctx.cookies()).map(c=>c.name+'='+c.value).join('; ');
 const statusWithCookie=async cookie=>(await worker.fetch(new Request(env.OA_PUBLIC_ORIGIN+'/api/dashboard',{headers:{cookie}}),env)).status;
 const playerCookie=await cookieString();

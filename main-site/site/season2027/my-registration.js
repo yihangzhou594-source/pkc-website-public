@@ -324,7 +324,6 @@ let cardPreview=null,cardPreviewEpoch=0,cardPreviewController=null,cardDraft=nul
 let silentBaseline=null,checkPending=false,lastCheck=0,updatePending=false,formDirty=false;
 let forceReapply=false,cardStatus=null,cardEnabled=true,cardStatusError=false,cardStatusIssue=null,cardStatusChecking=false,cardBusy=false,cardNotice=null,retryUpload=null;
 const root=document.querySelector('#registration-center'),statusEl=document.querySelector('#rc-status'),langButton=document.querySelector('#lang-toggle');
-let weeklyAnchorApplied=false;
 const weeklyAvailability=createWeeklyAvailability({rpc,changed:()=>renderWeeklyOnly(),onIdentityError:error=>void handleError(error)});
 
 function t(key,vars){
@@ -377,9 +376,10 @@ function identityContext(){return {epoch:identityEpoch,id:activeSession?.user?.i
 function isCurrentIdentity(context){return context.epoch===identityEpoch&&context.id===activeSession?.user?.id;}
 function assertCurrentIdentity(context){if(!isCurrentIdentity(context))throw {code:'stale_context'};}
 let closedReceipt=null;
-// One arrival from the signed-in account, never a command or a stored task.
+// Focus one fixed, authorised destination after layout. Never interpret a URL as a selector.
 // A subsequent user gesture, loss of identity or redraw cancels the jump.
-const arrival=location.hash==='#registration-next'?new AbortController():null;
+const arrivalHash=location.hash;
+const arrival=['#registration-next','#weekly-availability'].includes(arrivalHash)?new AbortController():null;
 if(arrival)for(const event of ['focusin','pointerdown','keydown','wheel','touchstart','hashchange','pagehide']){
  window.addEventListener(event,()=>arrival.abort(),{signal:arrival.signal,passive:true,capture:true});
 }
@@ -389,7 +389,7 @@ function focusOnArrival(target){
  requestAnimationFrame(()=>{
   if(arrival.signal.aborted)return;
   arrival.abort();
-  if(location.hash==='#registration-next'&&isCurrentIdentity(context)&&root.contains(target)&&document.activeElement===document.body){
+  if(location.hash===arrivalHash&&isCurrentIdentity(context)&&root.contains(target)&&document.activeElement===document.body){
    focusRegistrationSection(target);
   }
  });
@@ -401,7 +401,7 @@ function discardPrivateState({keepTerminal=false}={}){
  if(keepTerminal&&closedReceipt)closedReceipt.context={id:closedReceipt.context.id,epoch:identityEpoch+1};
  else closedReceipt=null;
  clearCardPreview();cardDraft=null;silentBaseline=null;updatePending=false;formDirty=false;paintUpdateBanner();
- weeklyAvailability.reset();weeklyAnchorApplied=false;
+ weeklyAvailability.reset();
  identityEpoch++;activeSession=null;application=null;lobby=null;review=null;teamContacts=null;recruitProfile=null;pendingRecruitDraft=null;recruitmentReadContract=null;cardStatus=null;joinFeedback.clear();joinDirectoryNotice=null;
  retryUpload=null;cardNotice=null;cardBusy=false;cardEnabled=true;cardStatusError=false;cardStatusIssue=null;cardStatusChecking=false;forceReapply=false;busy=false;setNotice('');
  for(const dialog of document.querySelectorAll('dialog.rc-pics')){dialog.close();dialog.remove();}
@@ -527,7 +527,7 @@ async function load(options={}){
     role:review.role||confirmedTeamRole
    });
    if(epoch!==loadEpoch)return;
-  }else{weeklyAvailability.reset();weeklyAnchorApplied=false;}
+  }else{weeklyAvailability.reset();}
   if(application?.state==='pending'){
    try{const next=await readCardStatus(application,()=>epoch===loadEpoch);if(epoch!==loadEpoch)return;acceptCardStatus(next);}
    catch(error){if(epoch!==loadEpoch)return;if(error.code==='login_required')throw error;failCardStatus(error,isCurrentIdentity(priorCardContext)?priorCard:null);}
@@ -1182,7 +1182,7 @@ function cancellationPanel(){
   if(!isCurrentIdentity(context)||application.version!==appVersion||application.cancel_membership!==membership||application.cancel_leaves_team!==leavesTeam||!canWithdrawApplication()||!button.isConnected)return;
   if(!confirm(t(leavesTeam?'cancelConfirmWithTeam':'cancelConfirm')))return;
   if(!isCurrentIdentity(context)||application.version!==appVersion||application.cancel_membership!==membership||application.cancel_leaves_team!==leavesTeam||!canWithdrawApplication())return;
-  perform(async()=>{const receipt=await rpc('pkc_spring_cancel_prereg_v1',{p_version:appVersion,p_confirm:true,p_membership:membership},{noCache:true});if(!objectRecord(receipt)||receipt.cancelled!==true||receipt.state!=='returned'||!Number.isSafeInteger(receipt.version)||receipt.version!==appVersion)throw {code:'invalid_response'};cardNotice=null;retryUpload=null;forceReapply=false;pendingRecruitDraft=null;recruitProfile=null;lobby=null;review=null;teamContacts=null;weeklyAvailability.reset();weeklyAnchorApplied=false;application={...application,...receipt};return receipt;},t('cancelSuccess'),canWithdrawApplication);
+  perform(async()=>{const receipt=await rpc('pkc_spring_cancel_prereg_v1',{p_version:appVersion,p_confirm:true,p_membership:membership},{noCache:true});if(!objectRecord(receipt)||receipt.cancelled!==true||receipt.state!=='returned'||!Number.isSafeInteger(receipt.version)||receipt.version!==appVersion)throw {code:'invalid_response'};cardNotice=null;retryUpload=null;forceReapply=false;pendingRecruitDraft=null;recruitProfile=null;lobby=null;review=null;teamContacts=null;weeklyAvailability.reset();application={...application,...receipt};return receipt;},t('cancelSuccess'),canWithdrawApplication);
  }},t('cancelButton'));
  panel.append(h('div',{class:'rc-actions'},button));return panel;
 }
@@ -1635,11 +1635,11 @@ function render(){
  const uploadPanel=cardUploadPanel();
  if(state==='not_started'||state==='returned'||reapply){if(uploadPanel)root.append(uploadPanel);root.append(applicationForm());}
  else if(state==='pending'){root.append(pendingCard());if(uploadPanel)root.append(uploadPanel);root.append(nextStepsCard());}
- else if(state==='approved'){if(uploadPanel)root.append(uploadPanel);root.append(teamView());const weeklyPanel=!teamServicesAllowed()?null:weeklyAvailability.panel(lang,{showDisabled:location.hash==='#weekly-availability'});if(weeklyPanel){root.append(weeklyPanel);if(!weeklyAnchorApplied&&location.hash==='#weekly-availability'){weeklyAnchorApplied=true;requestAnimationFrame(()=>{if(weeklyPanel.isConnected)weeklyPanel.scrollIntoView({block:'start',behavior:'instant'});});}}root.append(nextStepsCard());}
+ else if(state==='approved'){if(uploadPanel)root.append(uploadPanel);root.append(teamView());const weeklyPanel=!teamServicesAllowed()?null:weeklyAvailability.panel(lang,{showDisabled:location.hash==='#weekly-availability'});if(weeklyPanel)root.append(weeklyPanel);root.append(nextStepsCard());}
  else root.append(h('section',{class:'card'},h('h2',{},t('errGeneric'))));
  const profile=recruitProfilePanel(),cancel=cancellationPanel();if(profile)root.append(profile);if(cancel)root.append(cancel);
  const target=layoutRegistrationWizard(root,{application,review,lobby,season,forceReapply,open:registrationOpen(),lang,cardStatus,cardStatusConfirmed:!!verifiedCardStatus()});if(previewEligible())paintCardPreview();paintUpdateBanner();
- focusOnArrival(target);
+ focusOnArrival(arrivalHash==='#weekly-availability'?root.querySelector('#weekly-availability'):target);
 }
 
 function applyLanguage(){
@@ -1694,7 +1694,7 @@ function renderWeeklyOnly(){
 function updateReceipt(nextReview){
  // Only reached for a verified newer terminal event on this exact receipt.
  // Invalidate pending requests before any new DOM is exposed.
- weeklyAvailability.reset();weeklyAnchorApplied=false;teamContacts=null;
+ weeklyAvailability.reset();teamContacts=null;
  lobby=null;joinFeedback.clear();joinDirectoryNotice=null;
  review=nextReview;rememberTerminalReceipt();setNotice('');updatePending=false;paintUpdateBanner();
  render();

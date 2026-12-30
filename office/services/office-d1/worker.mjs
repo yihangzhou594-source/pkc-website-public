@@ -18,7 +18,7 @@ import {authenticate,authAction,rememberEnabled,rememberedIdentity} from './auth
 import {mainConfig,mainAuthAction} from './main-auth.mjs';
 import {documentList,documentDetail,documentSave,documentAct} from './documents.mjs';
 import {listTeams,listMatches,saveMatch,publishMatch} from './matches.mjs';
-import {err,publicUser,internalEnabled,all,activePredicate,text,participationEnabled} from './common.mjs';
+import {err,publicUser,internalEnabled,all,activePredicate,text,participationEnabled,digest} from './common.mjs';
 import {phase2Flags} from './phase2.mjs';
 import {operationsRead,operationsAction} from './operations.mjs';
 import {adjudicationList,adjudicationAct} from './adjudication.mjs';
@@ -35,12 +35,22 @@ async function body(request){const MAX=24*1024,len=request.headers.get('Content-
  const reader=request.body?.getReader();if(!reader)throw err('缺少请求内容。');let bytes=0;const chunks=[];try{for(;;){const {value,done}=await reader.read();if(done)break;bytes+=value.length;if(bytes>MAX){await reader.cancel().catch(()=>{});throw err('请求过大。',413);}chunks.push(value);}}finally{reader.releaseLock();}
  const combined=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){combined.set(chunk,offset);offset+=chunk.length;}let input;try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(combined));}catch{throw err('请求格式不正确。');}if(!input||typeof input!=='object'||Array.isArray(input))throw err('请求格式不正确。');return input;
 }
+// A consistency condition only. It never selects an actor, grants access or
+// replaces authentication, current membership or the transactional scope checks.
+const pollHeader='X-PKC-Poll-Context';
+const pollParticipant=a=>a.role==='captain'||a.role==='member';
+const pollContext=a=>digest(JSON.stringify(['pkc-oa-poll-v1',a.id,a.role,a.team_id,a.version,a.epoch,a.active_identity,!!a.admin_grant]));
+async function pollMatches(request,actor){
+ const value=request.headers.get(pollHeader);
+ return pollParticipant(actor)&&typeof value==='string'&&/^[0-9a-f]{64}$/.test(value)&&value===await pollContext(actor);
+}
+const pollChanged=()=>json({error:'poll_context_changed'},412);
 async function dashboard(env,actor){
  const active=activePredicate(actor),chair=actor.role==='chair';
  const [formalEnabled,phase2,teams,matches,documents,people,invites]=await Promise.all([internalEnabled(env),phase2Flags(env),listTeams(env,actor),listMatches(env,actor),documentList(env,actor),
  chair?all(env.DB,`SELECT id,alias,role,team_id,enabled,version,(SELECT count(*) FROM oa_admin_grants ag WHERE ag.person_id=people.id) AS admin_grant FROM people WHERE ${active.sql} ORDER BY role,alias`,...active.params):[],
  chair?all(env.DB,`SELECT id,alias,role,team_id,expires_at,used_at,revoked_at,version FROM invites WHERE ${active.sql} ORDER BY created_at DESC LIMIT 200`,...active.params):[]]);
- return {user:publicUser(actor),accountClosureEnabled:chair&&closureEnabled(env),googleLinkReviewEnabled:chair&&googleLinkReviewEnabled(env),recruitmentProfilesEnabled:['chair','admin'].includes(actor.role)&&recruitmentProfilesEnabled(env),participationEnabled:['chair','admin'].includes(actor.role)&&participationEnabled(env)&&formalEnabled,seasonLifecycleEnabled:chair&&seasonLifecycleEnabled(env),rosterEnabled:chair&&rosterEnabled(env),officialResultsEnabled:chair&&officialResultsEnabled(env)&&formalEnabled,predictionsEnabled:chair&&env.OA_PREDICTIONS_ENABLED==='1',pointsShopEnabled:['chair','admin'].includes(actor.role)&&env.PKC_POINTS_SHOP_ENABLED==='1',mainLinked:actor.main_linked===1,rememberEnabled:rememberEnabled(env),mainEnabled:env.OA_MAIN_AUTH_ENABLED==='1',reviewProofEnabled:env.OA_MAIN_AUTH_ENABLED==='1'&&env.OA_MAIN_BRIDGE_ENABLED==='1',registrationAuth:env.OA_REGISTRATION_AUTH_ENABLED==='1',formalEnabled,phase2,teams,matches,documents,people,invites};
+ return {user:publicUser(actor),...(pollParticipant(actor)?{pollContext:await pollContext(actor)}:{}),accountClosureEnabled:chair&&closureEnabled(env),googleLinkReviewEnabled:chair&&googleLinkReviewEnabled(env),recruitmentProfilesEnabled:['chair','admin'].includes(actor.role)&&recruitmentProfilesEnabled(env),participationEnabled:['chair','admin'].includes(actor.role)&&participationEnabled(env)&&formalEnabled,seasonLifecycleEnabled:chair&&seasonLifecycleEnabled(env),rosterEnabled:chair&&rosterEnabled(env),officialResultsEnabled:chair&&officialResultsEnabled(env)&&formalEnabled,predictionsEnabled:chair&&env.OA_PREDICTIONS_ENABLED==='1',pointsShopEnabled:['chair','admin'].includes(actor.role)&&env.PKC_POINTS_SHOP_ENABLED==='1',mainLinked:actor.main_linked===1,rememberEnabled:rememberEnabled(env),mainEnabled:env.OA_MAIN_AUTH_ENABLED==='1',reviewProofEnabled:env.OA_MAIN_AUTH_ENABLED==='1'&&env.OA_MAIN_BRIDGE_ENABLED==='1',registrationAuth:env.OA_REGISTRATION_AUTH_ENABLED==='1',formalEnabled,phase2,teams,matches,documents,people,invites};
 }
 export default {async fetch(request,env,context){
  try{const url=new URL(request.url),path=url.pathname;
@@ -92,6 +102,12 @@ export default {async fetch(request,env,context){
    if(request.method==='POST'&&(writes.has(path)||eventPaths.has(path))){
     if(request.headers.get('Origin')!==url.origin)return json({error:'origin_rejected',message:'请求来源不符。'},403);
     const payload=await body(request);let actor=null,logoutIdentity=null;if(!authOpen.has(path)){try{actor=await authenticate(request,env);}catch(e){if(path!=='/api/auth/logout'||e?.status!==401||!rememberEnabled(env))throw e;/* Expired remembered cookie is revoked by logout, never treated as business actor. */try{const r=await rememberedIdentity(request,env);logoutIdentity={main_linked:1,subject:r.subject};}catch(error){if(error?.status!==401)throw error;}}}
+    // The explicit body marker makes old servers reject a new client's write
+    // rather than silently ignoring an unrecognised conditional request header.
+    if(path==='/api/event/availability'&&(request.headers.has(pollHeader)||Object.hasOwn(payload,'requires_poll_context'))){
+     if(payload.requires_poll_context!==true||payload.action!=='reply'||!await pollMatches(request,actor))return pollChanged();
+     delete payload.requires_poll_context;
+    }
     let result;
     if(path.startsWith('/api/auth/main/')){result=await mainAuthAction(path,payload,env,actor,request);return json(result.body??{},result.status??200,result.cookie);}
     if(authOpen.has(path)||management.has(path)){
@@ -118,6 +134,8 @@ export default {async fetch(request,env,context){
    if(request.method!=='GET'||!(reads.has(path)||eventPaths.has(path)))return json({error:'method_not_allowed'},405);
    if(path==='/api/auth/main/config')return json(mainConfig(env));
    const actor=await authenticate(request,env);let result;
+   const checkPoll=path==='/api/event/availability'&&request.headers.has(pollHeader);
+   if(checkPoll&&!await pollMatches(request,actor))return pollChanged();
    if(path.startsWith('/api/roster/')){
     if((request.headers.has('Origin')&&request.headers.get('Origin')!==url.origin)||(request.headers.has('Sec-Fetch-Site')&&request.headers.get('Sec-Fetch-Site')!=='same-origin'))throw err('请求来源不符。',403);
     result=await rosterRead(path,env,actor);
@@ -136,7 +154,9 @@ export default {async fetch(request,env,context){
    const latest=await authenticate(request,env);if(latest.epoch!==actor.epoch||latest.version!==actor.version||latest.id!==actor.id||latest.role!==actor.role)throw err('授权已更新，请重新登入。',401);
    if(path.startsWith('/api/roster/')&&(latest.role!=='chair'||latest.session_hash!==actor.session_hash))throw err('授权已更新，请重新登入。',401);
    if(result?.attachment)return new Response(result.body,{status:200,headers:{...safeHeaders,'Content-Type':result.type,'Content-Disposition':`attachment; filename="${result.name}"`}});
-   return json(result);
+   const response=json(result);
+   if(checkPoll)response.headers.set('X-PKC-Poll-Checked','1');
+   return response;
   }
   if(!assets.has(path))return new Response('Not found',{status:404,headers:safeHeaders});
   if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405,headers:safeHeaders});

@@ -52,6 +52,7 @@ try{
   await checked;
  };
  await panel.getByRole('heading',{name:'每周约时'}).waitFor();await page.waitForFunction(()=>document.getElementById('weekly-availability').getBoundingClientRect().top<innerHeight&&scrollY>0);
+ assert(await panel.evaluate(el=>el===document.activeElement),'weekly deep link must move keyboard focus to the same visible section');
  assert.equal(await panel.getByText('After class',{exact:true}).count(),0);assert.equal(await panel.locator('[data-slot]').count(),0);assert.equal(await panel.getByRole('button',{name:'同意并继续'}).isDisabled(),true);
  await panel.locator('#weekly-consent').check();await panel.getByRole('button',{name:'同意并继续'}).click();await panel.locator('[data-slot]').first().waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'mobile page no overflow');assert.equal(await panel.locator('.weekly-days').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'no horizontal time-grid swipe on a phone');

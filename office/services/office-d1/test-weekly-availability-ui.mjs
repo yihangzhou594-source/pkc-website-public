@@ -20,7 +20,7 @@ async function open(role,width){
   const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();
   if(u.pathname===endpoint){assert.equal(role,'chair');if(req.method()==='POST'){writes++;assert.deepEqual(req.postDataJSON(),{action:'sync',confirmed:true});synced=true;return route.fulfill({json:{...fixture,policy_synced:true}});}reads++;return route.fulfill({json:malformed?{policy_synced:true,weeks:[]}: {...fixture,policy_synced:synced}});}
   if(u.pathname.startsWith('/api/')){
-   assert.equal(req.method(),'GET');const states={'/api/session':{user,formalEnabled:false},'/api/dashboard':{user,formalEnabled:false,teams:[],matches:[],documents:[],people:[],invites:[]},'/api/event/availability':[]};return route.fulfill({json:states[u.pathname]??{}});
+   assert.equal(req.method(),'GET');const states={'/api/session':{user,formalEnabled:false},'/api/dashboard':{user,pollContext:'a'.repeat(64),formalEnabled:false,teams:[],matches:[],documents:[],people:[],invites:[]},'/api/event/availability':[]};return route.fulfill({headers:u.pathname==='/api/event/availability'?{'X-PKC-Poll-Checked':'1'}:{},json:states[u.pathname]??{}});
   }
   const file=u.pathname==='/'?'./public/index.html':u.pathname.endsWith('.png')?'../../site/hoks-logo-transparent.png':u.pathname.endsWith('.woff2')?'../../site'+u.pathname:'./public'+u.pathname;
   try{return route.fulfill({body:await readFile(new URL(file,import.meta.url)),contentType:u.pathname.endsWith('.js')?'text/javascript':u.pathname.endsWith('.css')?'text/css':u.pathname.endsWith('.png')?'image/png':u.pathname.endsWith('.woff2')?'font/woff2':'text/html; charset=utf-8'});}catch{return route.fulfill({status:404});}

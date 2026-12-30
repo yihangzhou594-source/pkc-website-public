@@ -244,12 +244,133 @@
  }
  const versions=row=>({match_id:row.match_id,match_version:row.match_version,release_revision:row.release_revision});
  const title=row=>[row.round,row.team_a_name+' vs '+row.team_b_name,'（'+row.code+'）'].filter(Boolean).join(' · ');
+ // A response belongs to one student, one published match version and one poll.
+ // Keep the working selection in this form only. A successful save must never
+ // replace other matches or move a student away from an unfinished selection.
+ const sameChoices=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+ function validReply(row){
+  return Number.isSafeInteger(row?.reply_revision)&&row.reply_revision>=0&&
+   Array.isArray(row.slots)&&row.slots.length>0&&row.slots.length<=12&&
+   Array.isArray(row.choices)&&(row.reply_revision>0||!row.choices.length)&&
+   new Set(row.choices).size===row.choices.length&&row.choices.every(n=>Number.isInteger(n)&&n>=0&&n<row.slots.length);
+ }
+ function playerReply(form,row,api,showError){
+  const path='/api/event/availability';
+  bind(add(form,'p'),()=>L('反馈截止（香港时间） ','Response deadline (Hong Kong time) ')+format.format(new Date(row.deadline)));
+  const status=add(form,'p');status.setAttribute('role','status');
+  const message=(zh,en,warn=false)=>{
+   status.className='player-status'+(warn?' player-status-warning':'');
+   bind(status,()=>L(zh,en));
+  };
+  if(!validReply(row)){message('暂时无法核对本场记录，请重新进入。','Reopen this poll to check its current status.',true);return;}
+  let rev=row.reply_revision,saved=[...row.choices].sort((a,b)=>a-b),busy=false;
+  weeklyText(form,'p','可多选。不选时段并保存，表示均不可赛。','Choose all times that work. Save with no times selected if none work.');
+  const boxes=row.slots.map((slot,i)=>{
+   const input=field(form,'','checkbox',saved.includes(i));
+   bind(input.parentElement.querySelector('span'),()=>format.format(new Date(slot)));
+   return input;
+  });
+  const selection=()=>boxes.flatMap((input,i)=>input.checked?[i]:[]);
+  // Keep live feedback beside the action, including on 12-slot phone layouts.
+  form.append(status);
+  const save=add(form,'button');save.type='submit';save.className='primary';
+  const check=weeklyText(form,'button','核对已保存记录','Check saved response');check.type='button';check.hidden=true;
+  const restore=weeklyText(form,'button','查看并恢复已存选择','Restore saved choices');restore.type='button';restore.hidden=true;
+  function editing(){
+   const dirty=!sameChoices(selection(),saved),done=rev>0&&!dirty;
+   save.classList.toggle('reply-saved',done);
+   if(done)save.setAttribute('aria-disabled','true');else save.removeAttribute('aria-disabled');
+   bind(save,()=>done?L('已保存','Saved'):L('保存可赛时间','Save availability'));
+   if(dirty)message('尚未保存。','Unsaved changes.',true);
+   else if(rev>0)message('已反馈，可在截止前修改。','Response saved. You can update before the deadline.');
+   else message('尚未反馈。','Response needed.',true);
+  }
+  function allowEdit(){
+   const focus=document.activeElement===check||document.activeElement===restore;
+   check.hidden=restore.hidden=true;save.hidden=save.disabled=false;
+   for(const box of boxes)box.disabled=false;
+   editing();if(focus)save.focus({preventScroll:true});
+  }
+  function expired(){
+   const focused=document.activeElement===save||document.activeElement===check;
+   form.parentElement?.querySelector(':scope > .poll-complete')?.remove();
+   check.hidden=restore.hidden=true;save.hidden=save.disabled=true;
+   message('本场已结束或有变更，请重新进入单场约时核对。','This poll has ended or changed. Reopen match polls to check.',true);
+   if(focused){status.tabIndex=-1;status.focus({preventScroll:true});status.scrollIntoView({block:'nearest'});}
+  }
+  function uncertain(){
+   const focus=document.activeElement===save;
+   save.hidden=save.disabled=true;check.hidden=false;
+   message('保存未确认。请核对记录，不必重复提交。','Save unconfirmed. Check the saved response before trying again.',true);
+   if(focus)check.focus({preventScroll:true});
+  }
+  function failed(error){
+   if(!form.isConnected||error?.code==='stale_workspace')return;
+   if(error?.status===401)showError(error);
+   else if([403,404].includes(error?.status))expired();
+   else uncertain();
+  }
+  editing();
+  form.addEventListener('change',()=>{if(!busy&&!save.disabled)editing();});
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();if(busy||save.disabled||!form.isConnected)return;
+   const choices=selection();
+   if(rev>0&&sameChoices(choices,saved))return;
+   busy=true;
+   // An aria-disabled button stays focused while the in-flight guard blocks resubmission.
+   save.setAttribute('aria-disabled','true');for(const box of boxes)box.disabled=true;
+   message('正在保存…','Saving…');
+   try{
+    const receipt=await api(path,{...versions(row),action:'reply',poll_revision:row.poll_revision,reply_revision:rev,choices});
+    if(!form.isConnected)return;
+    if(!Number.isSafeInteger(receipt?.reply_revision)||receipt.reply_revision!==rev+1){uncertain();return;}
+    rev=receipt.reply_revision;saved=choices;allowEdit();
+   }catch(error){failed(error);}
+   finally{busy=false;if(save.disabled)save.removeAttribute('aria-disabled');}
+  });
+  // A lost response may already have committed. Re-read only on request. Never
+  // replay the POST or apply an index to a revised list of times.
+  check.onclick=async()=>{
+   if(busy||check.hidden||!form.isConnected)return;
+   busy=true;check.setAttribute('aria-disabled','true');message('正在核对…','Checking…');
+   try{
+    const rows=await api(path);if(!form.isConnected)return;
+    if(!Array.isArray(rows)){uncertain();return;}
+    const matches=rows.filter(r=>r?.match_id===row.match_id);
+    if(!matches.length){expired();return;}
+    const current=matches[0];
+    if(matches.length!==1||!validReply(current)){uncertain();return;}
+    // Reply revisions restart at zero when a new poll is opened.
+    if(['match_version','release_revision','poll_revision','deadline'].some(k=>row[k]!==current[k])||!sameChoices(row.slots,current.slots)){expired();return;}
+    if(current.reply_revision<rev){uncertain();return;}
+    const actual=[...current.choices].sort((a,b)=>a-b);
+    if(current.reply_revision===rev){
+     if(!sameChoices(actual,saved)){uncertain();return;}
+     allowEdit();if(!rev)message('尚未保存。请核对后再提交。','Not saved. Review your selection before submitting.',true);
+     return;
+    }
+    rev=current.reply_revision;saved=actual;
+    if(sameChoices(saved,selection())){allowEdit();return;}
+    const focus=document.activeElement===check;
+    check.hidden=true;restore.hidden=false;
+    const times=()=>saved.map(i=>format.format(new Date(row.slots[i]))).join(L('、',', '));
+    status.className='player-status player-status-warning';
+    bind(status,()=>L('记录已在别处更新。已保存：','Updated elsewhere. Saved: ')+(times()||L('均不可赛','No available times')));
+    if(focus)restore.focus({preventScroll:true});
+   }catch(error){failed(error);}
+   finally{busy=false;check.removeAttribute('aria-disabled');}
+  };
+  restore.onclick=()=>{
+   if(busy||restore.hidden||!form.isConnected)return;
+   boxes.forEach((box,i)=>{box.checked=saved.includes(i);});allowEdit();
+  };
+ }
  window.pkcEvent = async ({view,mode,role,api,show,notify,showError,openMatchDraft,focusMatchId=null}) => {
   const head=add(view,'section');head.className='intro panel';
   add(head,'h1',({settings:'赛事设置',availability:'比赛约时',release:'发布赛程'})[mode]);
   if(mode==='availability'){if(role==='chair')void weeklyAvailabilityPanel(view,api,notify,showError);else if(['captain','member'].includes(role))weeklyCaptainPanel(view,role);}
   const playerPoll=mode==='availability'&&['captain','member'].includes(role);
-  if(playerPoll){const section=add(view,'section');section.className='player-poll-heading';weeklyText(section,'h2','单场比赛约时','Individual match polls');}
+  if(playerPoll){head.classList.remove('panel');const section=add(view,'section');section.className='player-poll-heading';weeklyText(section,'h2','单场比赛约时','Individual match polls');}
   const finish=window.pkcInitialLoading?.(view,playerPoll?'正在读取组委会发起的候选时段…':'正在读取赛事资料…',playerPoll?'Loading match time polls…':'Loading event data…')||(()=>{});
   const path='/api/event/'+mode;
   const send=async body=>{
@@ -284,7 +405,13 @@
    if(!value.length){if(playerPoll){weeklyText(view,'p','暂无单场约时待反馈。组委会发起后将在这里显示候选时段。','No individual match polls need a response. Committee polls will appear here.','player-empty');return;}add(view,'p',mode==='release'?'暂无可发布的本届场次。先完成正式报名并在赛程管理建立草案。':role==='chair'||role==='admin'?'暂无可约时场次。请先建立未发布且未开赛的排期草案。':'暂无待反馈的比赛约时。组委会发起后，会在此显示候选时段与截止时间。');return;}
    // Releases keep their own stable chronological order within action groups. Never infer permission from display status.
    const pending=mode==='release'?value.filter(r=>r.can_publish&&!r.can_withdraw):[];
-   const ordered=mode==='release'?[...pending,...value.filter(r=>!pending.includes(r))]:value;
+   // Keep the server's deadline order within each group. Notices contain no public match ID.
+   const unanswered=playerPoll?value.filter(r=>r.reply_revision===0):[];
+   const ordered=playerPoll?[...unanswered,...value.filter(r=>r.reply_revision!==0)]:
+    mode==='release'?[...pending,...value.filter(r=>!pending.includes(r))]:value;
+   if(playerPoll&&!unanswered.length&&value.every(r=>validReply(r)&&r.reply_revision>0)){
+    weeklyText(view,'p','本页场次均已反馈，截止前可修改。','All polls on this page have a response. You can edit before each deadline.','player-status poll-complete');
+   }
    let focusHeading=null;
    if(mode==='release')bind(add(view,'p'),()=>L('待发布 '+pending.length+' 场 · 共 '+value.length+' 场','Ready to publish: '+pending.length+' · '+value.length+' total'));
    if(mode==='release'&&focusMatchId&&!value.some(r=>r.match_id===focusMatchId)){const note=add(view,'p');bind(note,()=>L('所选场次当前不在可发布列表，请返回赛程管理核对。','The selected fixture is not available here. Check the schedule first.'));note.setAttribute('role','status');}
@@ -332,14 +459,7 @@
      const restart=row.poll_revision>0?field(f,'确认发起新一轮收集（上一轮反馈留存）','checkbox'):null;if(restart)restart.required=true;
      submit(f,row.poll_revision>0?'发起新一轮':'发起收集',()=>({...versions(row),action:'open',poll_revision:row.poll_revision,confirmed:restart?.checked===true,deadline:deadline.value+'+08:00',
       slots:slots.filter(input=>input.value).map(input=>input.value+'+08:00')}),send);
-    }else{
-     bind(add(f,'p'),()=>L('反馈截止（香港时间） ','Response deadline (Hong Kong time) ')+format.format(new Date(row.deadline)));
-     weeklyText(f,'p',row.reply_revision>0?'已反馈，可在截止前修改。':'尚未反馈。',row.reply_revision>0?'Response saved. You can update before the deadline.':'Response needed.',row.reply_revision>0?'player-status':'player-status player-status-warning');
-     add(f,'p','可选择多个时段。全部留空并保存，表示这些时段均不可赛。');
-     const choices=row.slots.map((slot,index)=>{const choice=field(f,format.format(new Date(slot)),'checkbox',row.choices.includes(index));bind(choice.parentElement.querySelector('span'),()=>format.format(new Date(slot)));return choice;});
-     submit(f,'保存可赛时间',()=>({...versions(row),action:'reply',poll_revision:row.poll_revision,reply_revision:row.reply_revision,
-      choices:choices.flatMap((choice,index)=>choice.checked?[index]:[])}),send);f.querySelector('button[type=submit]')?.classList.add('primary');
-    }
+    }else if(playerPoll)playerReply(f,row,api,showError);
    }
    if(focusHeading)requestAnimationFrame(()=>{if(view.isConnected&&focusHeading.isConnected){focusHeading.focus({preventScroll:true});focusHeading.scrollIntoView({block:'center',behavior:'instant'});}});
   }catch(error){if(view.isConnected){if(!playerPoll||error?.status===401)showError(error);else{const p=weeklyText(view,'p','暂时无法读取单场比赛约时，暂无结果不代表没有待办。','Match polls are unavailable; this does not mean there are no tasks.','help');p.setAttribute('role','alert');const retry=weeklyText(view,'button','重新读取单场约时','Retry match polls');retry.type='button';retry.onclick=()=>show('event-availability');}}}finally{finish();}

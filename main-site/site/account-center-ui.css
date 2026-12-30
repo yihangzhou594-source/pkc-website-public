@@ -18,6 +18,7 @@
 .login-page .spring-account > article h3,.login-page .pkc-account-security h2 { font-family:inherit; font-size:1.05rem; font-weight:700; color:#172338; line-height:1.35; margin:0 0 12px; }
 .login-page .spring-account .spring-account-status { color:#285447; font-size:.9375rem; font-weight:700; line-height:1.5; margin:0 0 6px; overflow-wrap:anywhere; }
 .login-page .account-muted,.login-page .privacy-note { font-size:.875rem; color:#526174; line-height:1.55; margin:4px 0 12px; overflow-wrap:anywhere; }
+.login-page .spring-account-links { display:flex; flex-wrap:wrap; align-items:center; column-gap:20px; }
 .login-page .spring-account-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .login-page .spring-account-actions .button,.login-page .pkc-profile-toggle { padding:10px 12px; min-height:48px; font-size:.875rem; line-height:1.35; font-weight:650; text-align:center; justify-content:center; border:1px solid #cbd6df; box-sizing:border-box; flex:0 1 auto; white-space:normal; }
 .login-page .spring-account-actions .button.primary { background:#285447; color:white; border-color:#285447; }

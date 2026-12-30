@@ -20,6 +20,8 @@ let gate,reviewPatch={};
 const currentGate={real_intake:true,pics_version:'pics-20261229',card_version:'card-manual-20261229'};
 gate={...currentGate};
 const nextHref='/season2027/my-registration#registration-next';
+const weeklyHref='/season2027/my-registration#weekly-availability';
+let weeklyAvailable=true,weeklyReads=0;
 const refreshedToken="synthetic.refreshed.token",anotherToken="synthetic.another.token";
 const anotherUser={...user,id:"22222222-2222-4222-8222-222222222222",email:"synthetic@example.invalid",user_metadata:{nickname:"Another Google"},identities:[{provider:"google"}]};
 const browser=await chromium.launch({channel:'msedge',headless:true});
@@ -42,6 +44,12 @@ try{
     else assert([token,refreshedToken,anotherToken].some(x=>bearer==='Bearer '+x),'private RPC must use a synthetic HKUL session');
     if(name==='pkc_spring_application_v2'&&bearer==='Bearer '+blockedRegistrationToken){blockedRequests++;await registrationGate;}
     const args=request.postData()?JSON.parse(request.postData()):{};
+    if(name==='pkc_weekly_availability_v1'){
+     assert.deepEqual(args,{p_action:'read',p_payload:{}});
+     assert.equal(new URL(request.frame().url()).pathname,'/season2027/my-registration');
+     weeklyReads++;
+     return route.fulfill({headers:cors,json:{enabled:weeklyAvailable,accepted:true,policy_revision:1,context_key:weeklyAvailable?'d'.repeat(64):null,team_name:weeklyAvailable?'青龍隊':null,is_captain:reviewPatch.role!=='member',consent_version:'weekly-rally-20261229-v1',consent_required:weeklyAvailable,weeks:[]}});
+    }
     assert.deepEqual(args,{});
     let body=null;
     if(name==='pkc_event_public_v1')body=seasonState;
@@ -135,7 +143,10 @@ try{
  };
  const neutral=()=>task('Open My Spring 2027 Registration','/season2027/my-registration');
  const again=async shown=>{await page.reload();await account.getByText(shown,{exact:false}).first().waitFor({timeout:4500});};
- const noWorkbench=async()=>assert.equal(await account.locator('a[href^="https://oa.pkc.example.invalid"]').count(),0);
+ const noWorkbench=async()=>{
+  assert.equal(await account.locator('a[href^="https://oa.pkc.example.invalid"]').count(),0);
+  assert.equal(await account.locator('a[href$="#weekly-availability"]').count(),0);
+ };
  gate={...currentGate};
  await again('Ready for the captain');await task('Review team roster');
  // Verified status only. Public registration_open alone or an obsolete agreement must not offer an action.
@@ -167,6 +178,9 @@ try{
  }
  reviewPatch={};await again('Accepted — roster locked');await task('Open event workbench',office+'/');
  assert.equal(await account.getByRole('link',{name:'View registration receipt'}).getAttribute('href'),nextHref);
+ const weekly=account.locator('a[href$="#weekly-availability"]');
+ assert.equal(await weekly.count(),1);assert.equal(await weekly.innerText(),'Weekly availability');
+ assert.equal(await weekly.getAttribute('href'),weeklyHref);assert.equal(weeklyReads,0);
  await page.screenshot({path:path.join(output,'accepted-en-1280.png')});
  seasonState.archived=true;await again('Archived');await noWorkbench();await neutral();
  seasonState.archived=false;acceptedTeamStatus='disqualified';await again('Team disqualified');await noWorkbench();await task('View eligibility record');
@@ -210,9 +224,23 @@ try{
  await page.locator('button.language-switch').click();await account.getByText('已录取，名单已锁定',{exact:false}).waitFor();
  await task('进入赛事工作台',office+'/');
  await page.screenshot({path:path.join(output,'accepted-390.png')});
+ assert.equal(await weekly.innerText(),'每周约时');
+ assert((await weekly.boundingBox()).height>=44);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await primary.click();await page.waitForURL(office+'/oa-bridge/start',{timeout:4000});
  assert.equal(await page.title(),'Offline OA fixture');
+ // Same signed-in student, no implicit consent and no OA round trip.
+ reviewPatch={role:'member'};
  await page.goto(base+'/login');await account.getByText('已录取，名单已锁定',{exact:false}).waitFor();
+ await weekly.press('Enter');await page.waitForURL(base+weeklyHref);
+ await page.locator('#weekly-availability:focus').waitFor({timeout:5500});
+ assert.equal(weeklyReads,1);assert(!(await page.locator('#weekly-consent').isChecked()));
+ await page.screenshot({path:path.join(output,'account-to-weekly-390.png')});
+ weeklyAvailable=false;await page.reload();
+ await page.locator('#weekly-availability:focus').waitFor({timeout:5500});
+ assert.match(await page.locator('#weekly-availability').innerText(),/本队当前没有可办理/);
+ assert.equal(await page.locator('#weekly-consent').count(),0);
+ reviewPatch={};await page.goto(base+'/login');await account.getByText('已录取，名单已锁定',{exact:false}).waitFor();
  acceptedTeamStatus='withdrawn';await again('队伍已正式退赛');await noWorkbench();await task('查看退赛记录');
  assert.doesNotMatch(await account.locator('.spring-account-current').innerText(),/报名已开放|报名截止/);
  await page.screenshot({path:path.join(output,'withdrawn-390.png')});
