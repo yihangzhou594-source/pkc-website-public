@@ -12,7 +12,7 @@ const exchange='/api/auth/main/bridge/exchange';
 const key='sb-example-project-auth-token';
 const state='b'.repeat(64);
 const token='fixture.head.signature';
-const files=new Set(['oa-connect.html','oa-connect.js','season2027/style.css','hoks-logo-transparent.png','season2027/vendor/supabase-2.112.0.js','season2027/main-session.js','season2027/supabase-public.js',
+const files=new Set(['oa-connect.html','oa-connect.js','request-timeout.js','season2027/style.css','hoks-logo-transparent.png','season2027/vendor/supabase-2.112.0.js','season2027/main-session.js','season2027/supabase-public.js',
  '_next/static/media/geist_latin-s.p.09~u27dqhyhd6.woff2']);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.woff2':'font/woff2'};
 const browser=await chromium.launch({channel:'msedge'});

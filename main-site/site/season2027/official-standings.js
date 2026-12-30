@@ -1,3 +1,4 @@
+import {requestTimeout} from '../request-timeout.js';
 import {LEGACY_SCOPE,matchesSeasonScope} from '../season-context.js';
 (() => {
  'use strict';
@@ -59,7 +60,7 @@ import {LEGACY_SCOPE,matchesSeasonScope} from '../season-context.js';
   loading=true;data=null;failed=false;render();
   if(refresh){refresh.disabled=true;refresh.setAttribute('aria-busy','true');}
   try{
-   const r=await fetch('https://oa.pkc.example.invalid/api/official-results/public',{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(7000)});
+   const r=await fetch('https://oa.pkc.example.invalid/api/official-results/public',{credentials:'omit',redirect:'error',cache:'no-store',signal:requestTimeout(7000)});
    if(r.status===404){section.hidden=true;return;}section.hidden=false;
    if(!r.ok)throw Error('Official result service unavailable');
    const value=await r.json();

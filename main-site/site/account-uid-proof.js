@@ -1,3 +1,4 @@
+import {requestTimeout} from './request-timeout.js';
 // Verification only. Native Supabase cannot move an already-linked Google identity
 // across Auth UUIDs. Never delete, unlink, transfer, or modify either account here.
 import {SUPABASE_URL,SUPABASE_KEY} from './season2027/supabase-public.js';
@@ -35,7 +36,7 @@ export async function verifyLegacyUidForGoogle({auth,expected,uid,password,creat
   const query=new URL('/rest/v1/site_accounts',SUPABASE_URL);
   query.searchParams.set('select','user_id,university_id');query.searchParams.set('user_id','eq.'+id);
   query.searchParams.set('limit','2');
-  const response=await fetcher(query.href,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+session.access_token},credentials:'omit',cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(10000)});
+  const response=await fetcher(query.href,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+session.access_token},credentials:'omit',cache:'no-store',redirect:'manual',signal:requestTimeout(10000)});
   if(!response.ok||response.status!==200)throw failure();
   const rows=await response.json();
   if(!Array.isArray(rows)||rows.length!==1||rows[0]?.user_id!==id||rows[0]?.university_id!==uid)throw failure();
@@ -60,7 +61,7 @@ async function rpcLink(token,action,requestId,payload,fetcher){
  const status=action==='status',name=status?'pkc_google_link_request_status_v1':'pkc_google_link_request_v1';
  if(!status&&!reqIdValid(requestId))throw Error('link_request_invalid');
  const r=await fetcher(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
-  body:JSON.stringify(status?{}:{p_action:action,p_request_id:requestId,p_payload:payload}),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(12000)});
+  body:JSON.stringify(status?{}:{p_action:action,p_request_id:requestId,p_payload:payload}),cache:'no-store',credentials:'omit',redirect:'manual',signal:requestTimeout(12000)});
  let value;try{value=await r.json();}catch{}
  if(!r.ok||r.status!==200){
   const allowed=['recent_auth_required','link_proof_required','link_request_invalid','link_request_unavailable','link_manual_review_required','link_request_pending'];

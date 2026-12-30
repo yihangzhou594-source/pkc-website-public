@@ -1,3 +1,4 @@
+import {requestTimeout} from './request-timeout.js';
 import {SUPABASE_URL,SUPABASE_KEY} from './season2027/supabase-public.js';
 
 import {SESSION_KEY as sessionKey,sessionSnapshot} from './season2027/main-session.js';
@@ -159,7 +160,7 @@ async function rpc(name,args={},expectedOwner=null){
   let response;
   try{
     response=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{
-      method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(12000),
+      method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:requestTimeout(12000),
       headers:{apikey:SUPABASE_KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},
       body:JSON.stringify(args)
     });

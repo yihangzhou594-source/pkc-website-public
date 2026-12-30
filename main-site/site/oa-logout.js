@@ -1,5 +1,12 @@
 // OA logout synchronization accepts only an account-bound, browser-issued ticket.
 (() => {
+ const requestTimeout=milliseconds=>{
+  if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(milliseconds);
+  const controller=new AbortController();
+  const timer=setTimeout(()=>{try{controller.abort(new DOMException('The operation timed out.','TimeoutError'));}catch{controller.abort();}},milliseconds);
+  timer?.unref?.();
+  return controller.signal;
+ };
  const storageKey='sb-example-project-auth-token',noticeKey='pkc-oa-logout-notice';
  function notice(kind){
   const run=()=>{
@@ -29,7 +36,7 @@
   try{
    const response=await fetch('https://oa.pkc.example.invalid/api/auth/main/bridge/logout-ticket',{
     method:'POST',credentials:'include',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({state}),signal:AbortSignal.timeout(6000)
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({state}),signal:requestTimeout(6000)
    });
    if(!response.ok)throw Error();
    const {accountProof}=await response.json();
@@ -43,7 +50,7 @@
   if(typeof session.access_token==='string'&&session.access_token){
    try{
     const r=await fetch('https://example-project.supabase.invalid/auth/v1/logout?scope=local',{
-     method:'POST',credentials:'omit',cache:'no-store',redirect:'error',keepalive:true,signal:AbortSignal.timeout(6000),
+     method:'POST',credentials:'omit',cache:'no-store',redirect:'error',keepalive:true,signal:requestTimeout(6000),
      headers:{'apikey':'LOCAL_ONLY_PUBLISHABLE_KEY','Authorization':'Bearer '+session.access_token}
     });failed=!r.ok;
    }catch{}

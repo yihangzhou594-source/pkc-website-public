@@ -1,3 +1,4 @@
+import {requestTimeout} from './request-timeout.js';
 import {SESSION_KEY,sessionSnapshot} from './season2027/main-session.js';
 
 (async()=>{
@@ -60,14 +61,14 @@ import {SESSION_KEY,sessionSnapshot} from './season2027/main-session.js';
   try{
    const accountProof=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pkc-main-logout|'+expected))),x=>x.toString(16).padStart(2,'0')).join('');
    await fetch(officeOrigin+'/api/auth/main/bridge/logout',{method:'POST',credentials:'include',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({accountProof}),signal:AbortSignal.timeout(5000)});
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({accountProof}),signal:requestTimeout(5000)});
   }catch{}
  }
  try{
   const response=await fetch(officeOrigin+'/api/auth/main/bridge/exchange',{
    method:'POST',credentials:'include',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-   body:JSON.stringify({state}),signal:AbortSignal.timeout(8000)
+   body:JSON.stringify({state}),signal:requestTimeout(8000)
   });
   if(!response.ok){failedExchange(response.status);return;}
   const {redirect}=await response.json();

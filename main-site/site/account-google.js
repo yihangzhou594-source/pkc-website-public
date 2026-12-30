@@ -1,3 +1,4 @@
+import {requestTimeout} from './request-timeout.js';
 import {SUPABASE_URL,SUPABASE_KEY} from './season2027/supabase-public.js';
 const primaryStorage='sb-example-project-auth-token';
 const pendingKey='pkc-google-link-pending';
@@ -83,7 +84,7 @@ async function finishCallback({auth,expected,fetcher}){
  try{
   const {data,error}=await auth.getSession();if(error||!data?.session?.user?.id||!activeId())throw Error('session_expired');if(data.session.user.id!==expected||activeId()!==expected)throw Error('changed');
   const verifier=validVerifier(record.verifier)?record.verifier:record.verifier===undefined?consumeVerifier(record.flowId):null;if(!verifier)throw Error('no_verifier');
-  const result=await fetcher(SUPABASE_URL+'/auth/v1/token?grant_type=pkce',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({auth_code:record.code,code_verifier:verifier}),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+  const result=await fetcher(SUPABASE_URL+'/auth/v1/token?grant_type=pkce',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({auth_code:record.code,code_verifier:verifier}),credentials:'omit',cache:'no-store',redirect:'error',signal:requestTimeout(12000)});
   const body=await result.json();if(!result.ok){const reason=body?.code||body?.error_code;if(['identity_already_exists','identity_already_linked','email_exists'].includes(reason))throw Error('identity_conflict');if(['bad_code_verifier','flow_state_not_found','flow_state_expired','validation_failed'].includes(reason))throw Error('no_verifier');throw Error('exchange_failed');}
   // The original active UID session is retained; neither tokens nor another account
   // from the exchange are ever written to its storage or used as a login fallback.

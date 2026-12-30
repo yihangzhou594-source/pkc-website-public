@@ -1,3 +1,4 @@
+import {requestTimeout} from '../request-timeout.js';
 import {LEGACY_SCOPE,matchesSeasonScope} from '../season-context.js';
 const settingsURL='https://oa.pkc.example.invalid/api/event/public';
 const lang=()=>window.pkcSeasonLanguage?.get?.()||(/^en/i.test(document.documentElement.lang)?'en':'zh');
@@ -109,7 +110,7 @@ async function update({replacePending=false}={}){
  const refresh=document.querySelector('[data-schedule-refresh]');
  if(refresh){refresh.disabled=true;refresh.setAttribute('aria-busy','true');}
  try{
-  const response=await fetch(settingsURL,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
+  const response=await fetch(settingsURL,{credentials:'omit',cache:'no-store',redirect:'error',signal:requestTimeout(5000)});
   if(!response.ok)throw Error('event unavailable');
   const state=await response.json();if(n===requestSequence&&(!lastState||JSON.stringify(lastState)!==JSON.stringify(state)))render(state);
  }catch{if(n===requestSequence)unavailable();}

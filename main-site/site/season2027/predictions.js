@@ -1,3 +1,4 @@
+import {requestTimeout} from '../request-timeout.js';
 import {LEGACY_SCOPE,matchesSeasonScope} from '../season-context.js';
 const service = 'https://oa.pkc.example.invalid/api/predictions';
 import {SESSION_KEY as sessionKey,sessionSnapshot} from './main-session.js';
@@ -49,7 +50,7 @@ function show(message,state='info') {
 }
 
 async function request(path, payload, token) {
- const options = {credentials:'omit', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(7000)};
+ const options = {credentials:'omit', cache:'no-store', redirect:'error', signal:requestTimeout(7000)};
  if (payload !== undefined) {
   options.method = 'POST';
   options.headers = {'Content-Type':'application/json', Authorization:'Bearer ' + token};

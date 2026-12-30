@@ -1,3 +1,4 @@
+import {requestTimeout} from '../request-timeout.js';
 import {LEGACY_SCOPE,matchesSeasonScope} from '../season-context.js';
 // 2027 Spring registration centre. Season-scoped RPCs only: never reads the
 // historical teams, team_members or site_accounts tables as current eligibility.
@@ -415,7 +416,7 @@ async function rpc(name,args,options={}){
  }
  let response;
  try{
-  response=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args||{}),credentials:'omit',redirect:'error',...(options.noCache?{cache:'no-store'}:{}),signal:AbortSignal.timeout(12000)});
+  response=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args||{}),credentials:'omit',redirect:'error',...(options.noCache?{cache:'no-store'}:{}),signal:requestTimeout(12000)});
  }catch{throw {code:'network'};}
  if(context)assertCurrentIdentity(context);
  if(response.status===401)throw {code:'login_required'};
@@ -564,7 +565,7 @@ async function cardRequest(action,body,options={}){
  const session=await requireSession(context);
  let response;
  try{
-  response=await fetch(OA_CARD_ORIGIN+'/api/cards/'+action,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000),
+  response=await fetch(OA_CARD_ORIGIN+'/api/cards/'+action,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:requestTimeout(20000),
    headers:{Authorization:'Bearer '+session.access_token,...(body instanceof FormData?{}:{'Content-Type':'application/json'}),...(options.headers||{})},
    body:body instanceof FormData?body:JSON.stringify(body||{})});
  }catch{throw Object.assign(new Error('network'),{code:'network',status:0});}

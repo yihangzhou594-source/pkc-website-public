@@ -35,7 +35,7 @@ if(directory&&article&&index&&input&&results&&status){
  note.className='rules-reference-note status';
  note.hidden=true;note.lang='en';
  note.setAttribute('role','note');
- note.textContent='English reference translation only. The original Chinese rules and amendment notice remain authoritative. The Organising Committee has approved this Spring 2027 revision. Its effective time is the time specified in the official notice. The PDF links open the original Chinese documents.';
+ note.textContent='English reference translation only. The original Chinese rules and amendment notice remain authoritative. The Organising Committee has approved this Spring 2027 revision and the 30 December 2026 awards amendment. Its effective time is the time specified in the official notice. The PDF links open the original Chinese documents.';
  article.parentElement.before(note);
  const tables=[];
  for(const item of article.children){
@@ -71,9 +71,9 @@ if(directory&&article&&index&&input&&results&&status){
  function translateChrome(){
   document.documentElement.lang=t('zh-HK','en');
   document.title=t(title,'Competition Rules | Pokfulam King’s Cup');
-  if(description)description.content=t(descZh,'Spring 2027 competition rules and amendment notice of 26 December 2026 (English reference translation).');
+  if(description)description.content=t(descZh,'Spring 2027 competition rules, amendment notice of 26 December 2026 and awards amendment of 30 December 2026 (English reference translation).');
   text('.page-mast h1','赛事规程','Competition Rules');
-  text('.page-mast p:last-child','2027 春季赛修订版 · 2026 年 12 月 28 日','Spring 2027 revision · 28 December 2026');
+  text('.page-mast p:last-child','2027 春季赛修订版 · 2026 年 12 月 28 日 · 2026 年 12 月 30 日奖项修订','Spring 2027 revision · 28 December 2026 · Awards amendment 30 December 2026');
   const draft=document.querySelector('main > .status');
   if(draft){
    draft.querySelector('strong').textContent=t('组委会已审定 · 正式发布','Committee approved · Official publication');

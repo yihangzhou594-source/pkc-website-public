@@ -1,3 +1,4 @@
+import {requestTimeout} from './request-timeout.js';
 // Season scope is an authority assertion, not inferred from local time, URL or display labels.
 // Legacy 2027 endpoints remain pinned until a server-side generic, scoped API is deployed.
 export const LEGACY_SEASON_ID = '2027-spring';
@@ -44,7 +45,7 @@ const publicContextURL='https://oa.pkc.example.invalid/api/event/season-context'
 export async function fetchPublicSeasonScope({requestedSeason=null,fetcher=globalThis.fetch}={}){
  if(requestedSeason!==null&&!validId(requestedSeason))return fail();
  const url=new URL(publicContextURL);if(requestedSeason!==null)url.searchParams.set('season',requestedSeason);
- const response=await fetcher(url.href,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
+ const response=await fetcher(url.href,{credentials:'omit',cache:'no-store',redirect:'error',signal:requestTimeout(5000)});
  if(!response.ok)return fail();
  return validatePublicSeasonContext(await response.json(),{requestedSeason});
 }

@@ -1,3 +1,4 @@
+import {requestTimeout} from './request-timeout.js';
 // Account profile is independent of tournament registration. Use a verified subject
 // and its original bearer explicitly so a cross-tab account switch cannot redirect a write.
 import {SUPABASE_URL,SUPABASE_KEY} from './season2027/supabase-public.js';
@@ -51,7 +52,7 @@ export async function accountClosure({auth,expected,action='status',requestId,co
  if(action==='request'&&confirm!=='DELETE MY ACCOUNT')throw err('confirmation_required');
  const active=await auth.getSession();if(active.error||active.data?.session?.user?.id!==expected)throw err('session_changed');
  const body=action==='status'?{}:action==='request'?{p_confirm:confirm,p_request_id:requestId}:{p_request_id:requestId};
- const response=await fetcher(SUPABASE_URL+'/rest/v1/rpc/'+endpoints[action],{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const response=await fetcher(SUPABASE_URL+'/rest/v1/rpc/'+endpoints[action],{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:requestTimeout(15000)});
  let value;try{value=await response.json()}catch{}
  if(!response.ok){const known=['recent_auth_required','closure_unavailable','request_stale','confirmation_required','application_active','team_active','join_request_pending','points_balance','order_pending','authority_unavailable','reviewer_grant'];const code=known.find(x=>value?.message===x);throw err(code||'closure_unavailable');}
  if(typeof value?.enabled!=='boolean'||!['none','pending'].includes(value.state)||!Array.isArray(value.blockers)||value.blockers.some(x=>typeof x!=='string')||(value.state==='pending'&&!/^[0-9a-f-]{36}$/i.test(value.request_id||'')))throw err('closure_unavailable');
