@@ -4,6 +4,7 @@
   '/schedule':'/season2027/schedule','/schedule.html':'/season2027/schedule',
   '/rules':'/season2027/rules','/rules.html':'/season2027/rules',
   '/history':'/season2027/history','/history.html':'/season2027/history',
+  '/season2027/data':'/data','/season2027/predictions':'/predictions',
   '/documents':'https://oa.pkc.example.invalid','/documents.html':'https://oa.pkc.example.invalid'
  };
  const fullDocument=new Set(['/predictions','/data','/login','/season2027/predictions','/season2027/data','/season2027/registration','/season2027/schedule','/season2027/rules','/season2027/history','/season2027/my-registration','/points-shop.html']);
